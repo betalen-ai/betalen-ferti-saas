@@ -1,5 +1,5 @@
 ﻿import uuid
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 from fastapi import HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -8,7 +8,7 @@ from app.models.permission import Permission, RolePermission
 from app.models.role import Role
 from app.models.subscription import Subscription
 from app.models.tenant import Tenant
-from app.schemas.tenant import TenantSignupRequest
+from app.schemas.tenant import TenantSignupRequest, TenantUpdate
 from app.services.auth_service import hash_password
 
 DEFAULT_PERMISSIONS = [
@@ -68,3 +68,62 @@ async def signup_tenant(db: AsyncSession, payload: TenantSignupRequest) -> Tenan
     await db.commit()
     await db.refresh(tenant)
     return tenant
+
+
+async def update_tenant(
+    db: AsyncSession,
+    tenant_id: uuid.UUID,
+    payload: TenantUpdate,
+) -> Tenant:
+
+    # 1. Get tenant
+    result = await db.execute(
+        select(Tenant).where(Tenant.id == tenant_id)
+    )
+    tenant = result.scalar_one_or_none()
+
+    if not tenant:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="tenant_not_found",
+        )
+
+    # 2. Get only provided fields
+    update_data = payload.model_dump(exclude_unset=True)
+
+    # 3. Check subdomain uniqueness
+    if "subdomain" in update_data:
+        new_subdomain = update_data["subdomain"]
+
+        if new_subdomain != tenant.subdomain and new_subdomain is not None:
+            existing = await db.execute(
+                select(Tenant).where(
+                    Tenant.subdomain == new_subdomain,
+                    Tenant.id != tenant_id,
+                )
+            )
+
+            if existing.scalar_one_or_none():
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail="subdomain_taken",
+                )
+
+    # 4. Update tenant fields
+    for field, value in update_data.items():
+        setattr(tenant, field, value)
+
+    # 5. Update audit fields
+    tenant.updated_at = datetime.now(timezone.utc)
+
+    # 6. Save changes
+    try:
+        await db.commit()
+        await db.refresh(tenant)
+
+    except Exception:
+        await db.rollback()
+        raise
+
+    return tenant
+

@@ -95,7 +95,8 @@
             <ng-container *ngIf="form.controls.phone.hasError('required')">
               Mobile number is required.
             </ng-container>
-            <ng-container *ngIf="form.controls.phone.hasError('minlength') || form.controls.phone.hasError('maxlength')">
+            <ng-container
+              *ngIf="form.controls.phone.hasError('minlength') || form.controls.phone.hasError('maxlength')">
               Enter exactly 10 digits.
             </ng-container>
           </small>
@@ -107,7 +108,8 @@
 
           <div class="password">
             <input class="form-control" [type]="showPassword ? 'text' : 'password'" formControlName="password"
-              autocomplete="new-password" placeholder="Create password" />
+              autocomplete="new-password" placeholder="Create password" (copy)="$event.preventDefault()"
+              (cut)="$event.preventDefault()" (paste)="$event.preventDefault()" />
 
             <button type="button" (click)="showPassword = !showPassword">
               {{ showPassword ? 'Hide' : 'Show' }}
@@ -129,7 +131,8 @@
           Confirm password
 
           <input class="form-control" type="password" formControlName="confirm" autocomplete="new-password"
-            placeholder="Confirm password" />
+            placeholder="Confirm password" (copy)="$event.preventDefault()" (cut)="$event.preventDefault()"
+            (paste)="$event.preventDefault()" />
 
           <small class="error" *ngIf="form.controls.confirm.touched">
             <ng-container *ngIf="form.controls.confirm.hasError('required')">
