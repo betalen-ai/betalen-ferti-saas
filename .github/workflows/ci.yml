@@ -78,3 +78,50 @@ jobs:
       - run: cp .env.example .env
       - run: docker compose -f docker-compose.yml config -q
       - run: docker compose -f docker-compose.test.yml config -q
+
+  # ==========================================
+  # NEW JOB: Automate Jira from Spec Documents
+  # ==========================================
+  jira-sync:
+    name: Spec to Jira
+    runs-on: ubuntu-latest
+    needs: [test] # Only run if tests pass
+    # Only run on pushes to main, not on every PR
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+
+      - name: Install Dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install google-generativeai requests
+
+      - name: Find Changed Spec File
+        id: find_file
+        run: |
+          # Gets the most recently modified .md file in the docs folder
+          FILE=$(git diff --name-only HEAD~1 HEAD | grep '^docs/.*\.md$' | head -n 1)
+          if [ -z "$FILE" ]; then
+            echo "No .md file changed in docs/. Skipping."
+            echo "skip=true" >> $GITHUB_OUTPUT
+          else
+            echo "Found spec file: $FILE"
+            echo "skip=false" >> $GITHUB_OUTPUT
+            echo "spec_file=$FILE" >> $GITHUB_OUTPUT
+          fi
+
+      - name: Run Automation Script
+        if: steps.find_file.outputs.skip == 'false'
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          JIRA_BASE_URL: ${{ secrets.JIRA_BASE_URL }}
+          JIRA_USER_EMAIL: ${{ secrets.JIRA_USER_EMAIL }}
+          JIRA_API_TOKEN: ${{ secrets.JIRA_API_TOKEN }}
+          JIRA_PROJECT_KEY: ${{ secrets.JIRA_PROJECT_KEY }}
+          SPEC_FILE_PATH: ${{ steps.find_file.outputs.spec_file }}
+        run: python .github/scripts/spec_to_jira.py
