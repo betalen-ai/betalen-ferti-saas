@@ -6,11 +6,10 @@ on:
     branches:
       - main
     paths:
-      - 'docs/**.md' # Only trigger if a spec file was changed in the PR
+      - 'docs/**.md'
 
 jobs:
   create-jira-tickets:
-    # Only run if the PR was actually merged (not just closed without merging)
     if: github.event.pull_request.merged == true
     runs-on: ubuntu-latest
 
@@ -18,7 +17,7 @@ jobs:
       - name: Checkout Repository
         uses: actions/checkout@v4
         with:
-          fetch-depth: 0 # Fetch full history so git diff works correctly
+          fetch-depth: 0
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -33,7 +32,6 @@ jobs:
       - name: Find Changed Spec File
         id: find_file
         run: |
-          # Get the changed files comparing the PR's base branch to the merge commit
           FILES=$(git diff --name-only ${{ github.event.pull_request.base.sha }} ${{ github.event.pull_request.merge_commit_sha }})
           SPEC_FILE=""
           for f in $FILES; do
@@ -44,10 +42,8 @@ jobs:
           done
           
           if [ -z "$SPEC_FILE" ]; then
-            echo "No spec file found in this PR."
             echo "skip=true" >> $GITHUB_OUTPUT
           else
-            echo "Found spec file: $SPEC_FILE"
             echo "skip=false" >> $GITHUB_OUTPUT
             echo "spec_file=$SPEC_FILE" >> $GITHUB_OUTPUT
           fi
