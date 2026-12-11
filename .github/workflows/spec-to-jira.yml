@@ -1,37 +1,40 @@
 name: Spec to Jira Automation
 
 on:
-  push:
+  pull_request:
+    types: [closed]
     branches:
       - main
     paths:
-      - 'docs/**.md' # Only trigger when markdown files in docs/ change
+      - 'docs/**.md' # Only trigger if a spec file was changed in the PR
 
 jobs:
   create-jira-tickets:
+    # Only run if the PR was actually merged (not just closed without merging)
+    if: github.event.pull_request.merged == true
     runs-on: ubuntu-latest
 
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v4
         with:
-          fetch-depth: 2 # Fetch previous commit to allow git diff if needed
+          fetch-depth: 0 # Fetch full history so git diff works correctly
 
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
-          python-version: '3.11' # Upgraded from 3.10 to avoid FutureWarnings
+          python-version: '3.11'
 
       - name: Install Dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install google-genai requests # Switched to the new supported SDK
+          pip install google-genai requests
 
       - name: Find Changed Spec File
         id: find_file
         run: |
-          # This reliably gets the first added or modified .md file in docs/
-          FILES="${{ join(github.event.commits.*.modified, ' ') }} ${{ join(github.event.commits.*.added, ' ') }}"
+          # Get the changed files comparing the PR's base branch to the merge commit
+          FILES=$(git diff --name-only ${{ github.event.pull_request.base.sha }} ${{ github.event.pull_request.merge_commit_sha }})
           SPEC_FILE=""
           for f in $FILES; do
             if [[ "$f" == docs/*.md ]]; then
@@ -41,7 +44,7 @@ jobs:
           done
           
           if [ -z "$SPEC_FILE" ]; then
-            echo "No spec file found to process."
+            echo "No spec file found in this PR."
             echo "skip=true" >> $GITHUB_OUTPUT
           else
             echo "Found spec file: $SPEC_FILE"

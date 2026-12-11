@@ -1,10 +1,8 @@
 name: CI
 
 on:
-  push:
-    branches: [main, develop]
   pull_request:
-    branches: [main, develop]
+    branches: [main, develop] # Only run CI when a PR is opened/updated against these branches
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -70,7 +68,7 @@ jobs:
           context: ${{ matrix.context }}
           push: false
           cache-from: type=gha,scope=${{ matrix.name }}
-          cache-to: type=gha,mode=max,scope=${{ matrix.name }}
+          cache-to: type=gha,scope=${{ matrix.name }}
 
   compose-validate:
     name: Validate compose files
