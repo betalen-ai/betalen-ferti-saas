@@ -1,4 +1,4 @@
-from app.models.ferti import Brand
+from app.models.brand import Brand
 
 def test_brand_model_matches_shop_brand_fields_and_is_tenant_scoped():
     # 1. Check explicit columns
