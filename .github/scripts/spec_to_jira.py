@@ -2,7 +2,7 @@ import os
 import sys
 import json
 import requests
-import google.generativeai as genai
+from google import genai
 
 # 1. Load Environment Variables
 gemini_key = os.getenv("GEMINI_API_KEY")
@@ -12,14 +12,16 @@ jira_token = os.getenv("JIRA_API_TOKEN")
 project_key = os.getenv("JIRA_PROJECT_KEY")
 file_path = os.getenv("SPEC_FILE_PATH")
 
+if not file_path:
+    print("Error: SPEC_FILE_PATH is missing.")
+    sys.exit(1)
+
 # 2. Read the Markdown File
 with open(file_path, "r", encoding="utf-8") as f:
     spec_content = f.read()
 
-# 3. Configure Gemini AI
-genai.configure(api_key=gemini_key)
-# Using the fast and free Gemini 1.5 Flash model
-model = genai.GenerativeModel('gemini-1.5-flash')
+# 3. Configure the New Google GenAI Client
+client = genai.Client(api_key=gemini_key)
 
 prompt = f"""
 You are an expert Technical Product Manager. I will provide you with a specification document.
@@ -44,7 +46,11 @@ Document to parse:
 """
 
 print("Asking Gemini to parse the document...")
-response = model.generate_content(prompt)
+# Using the newest model
+response = client.models.generate_content(
+    model='gemini-2.0-flash',
+    contents=prompt,
+)
 response_text = response.text.strip()
 
 # Clean up potential markdown formatting from AI response
@@ -71,8 +77,10 @@ headers = {
 
 created_issues = {} # Map summary to issue key so we can link parents
 
+# Sort so Epics are created first, then Stories, then Tasks
+tickets.sort(key=lambda x: {"Epic": 0, "Story": 1, "Task": 2}.get(x.get("type", "Task"), 3))
+
 for ticket in tickets:
-    # Determine Issue Type (Note: Your Jira project must have 'Epic', 'Story', and 'Task' issue types)
     issue_type = ticket.get("type", "Task")
     
     payload = {
@@ -93,8 +101,7 @@ for ticket in tickets:
         }
     }
 
-    # Handle Parent linking (Requires Jira Team-managed project for simple 'parent' field, 
-    # or Advanced Roadmaps for Company-managed projects)
+    # Handle Parent linking
     parent_summary = ticket.get("parent_summary")
     if parent_summary and parent_summary in created_issues:
         parent_key = created_issues[parent_summary]
