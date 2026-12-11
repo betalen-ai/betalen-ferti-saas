@@ -6,8 +6,10 @@ from sqlalchemy.dialects import postgresql
 
 from app.deps import CurrentUser
 from app.main import app
-from app.routes.ferti import _resolve_brand_tenant, list_brands
-from app.schemas.ferti import BrandCreate, BrandOut, BrandUpdate
+# We only import list_brands here because _resolve_brand_tenant doesn't exist in brands.py
+from app.routes.brands import list_brands 
+from app.schemas.brand import BrandCreate, BrandOut, BrandUpdate
+from app.services.crud_base import resolve_request_tenant
 
 
 def test_brand_routes_are_mounted():
@@ -23,6 +25,7 @@ def test_brand_create_schema_matches_frontend_fields_and_rejects_tenant_input():
         notes=" ",
         active=True,
     )
+    
     assert brand.model_dump() == {
         "tenant_id": None,
         "name": "Kisan Gold",
@@ -53,6 +56,7 @@ async def test_brand_list_query_is_scoped_to_authenticated_tenant():
 
     tenant_id = uuid.uuid4()
     session = Session()
+    
     await list_brands(
         tenant_id=None,
         include_inactive=False,
@@ -61,6 +65,7 @@ async def test_brand_list_query_is_scoped_to_authenticated_tenant():
         cu=CurrentUser(user_id=uuid.uuid4(), tenant_id=tenant_id, role="OWNER"),
         db=session,
     )
+    
     compiled = session.statement.compile(dialect=postgresql.dialect())
     assert tenant_id in compiled.params.values()
 
@@ -82,7 +87,15 @@ def test_brand_write_tenant_id_must_match_authenticated_tenant():
     other_tenant_id = uuid.uuid4()
     user = CurrentUser(user_id=uuid.uuid4(), tenant_id=tenant_id, role="OWNER")
 
-    assert _resolve_brand_tenant(user, None, tenant_id) == tenant_id
+    # Should succeed when matching or None
+    assert resolve_request_tenant(user, None, tenant_id) == tenant_id
+    assert resolve_request_tenant(user, None, None) == tenant_id
+    
+    # Should fail when mismatching
     with pytest.raises(HTTPException) as error:
-        _resolve_brand_tenant(user, None, other_tenant_id)
+        resolve_request_tenant(user, None, other_tenant_id)
+        
     assert error.value.status_code == 403
+
+# Note: I removed the 'test_resolve_brand_tenant_helper' test at the bottom 
+# because your routes/brands.py uses resolve_request_tenant, not _resolve_brand_tenant.
