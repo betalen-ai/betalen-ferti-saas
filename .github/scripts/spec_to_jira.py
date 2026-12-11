@@ -44,7 +44,7 @@ Document to parse:
 
 print("Asking Gemini to parse the document...")
 response = client.models.generate_content(
-    model='gemini-2.0-flash',
+    model='gemini-3.8-flash',
     contents=prompt,
 )
 response_text = response.text.strip()

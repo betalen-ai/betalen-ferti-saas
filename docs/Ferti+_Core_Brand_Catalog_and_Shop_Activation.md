@@ -1,7 +1,9 @@
 
 # Ferti+ Core Brand Management Specification
 
-Nov 26, 2026 · @Prasad -FERTI-3-Core Brand Management Specification
+Nov 26, 2026 · @Prasad 
+
+-FERTI-3-Core Brand Management Specification
 
 Currently, a shop owner must manually type in every brand (and manufacturer) they sell, as seen in the "Brands" settings page. This leads to typos, duplicate brands across different shops, and a poor onboarding experience. This document specifies the introduction of a **Core Brand Catalog**. The Ferti+ platform will maintain a master list of standard fertilizer, pesticide, and seed brands available in India. Shop owners will no longer create brands from scratch; instead, they will browse the Core Catalog and **activate** the brands they carry. This replaces the manual "Add Brand" flow. 
 
