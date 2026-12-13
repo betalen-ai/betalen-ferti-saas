@@ -2,85 +2,62 @@
   <div>
     <span class="eyebrow">PRICING RULES</span>
     <h1>Seasons</h1>
-    <p>Set seasonal discounts, credit terms and due dates. Adjust them per bill when needed.</p>
+    <p>Seasonal discounts, credit terms and due dates configured for the year.</p>
   </div>
-  <button
-    *ngIf="!showForm"
-    type="button"
-    class="btn btn-primary primary-action add-btn"
-    (click)="openAddForm()">
-    <i class="bi bi-plus-lg"></i> Add Season
-  </button>
 </header>
 
-<!-- Add Screen -->
-<section class="panel form-panel" *ngIf="showForm">
-  <div class="panel-title">
-    <h2>Create a season</h2>
-    <button type="button" class="btn secondary-action" (click)="closeForm()">
-      <i class="bi bi-arrow-left"></i> Back
-    </button>
-  </div>
-
-  <div class="form-grid three">
-    <label>Name<input class="form-control" [(ngModel)]="seasonName" placeholder="Kharif 2026"></label>
-    <label>Start date<input class="form-control" type="date" [(ngModel)]="seasonStart"></label>
-    <label>End date<input class="form-control" type="date" [(ngModel)]="seasonEnd"></label>
-    <label>Default cash discount<input class="form-control" type="number" min="0" [(ngModel)]="seasonDiscount"></label>
-    <label>Discount type
-      <select class="form-select" [(ngModel)]="seasonDiscountType">
-        <option value="amount">Fixed ₹</option>
-        <option value="percent">Percent %</option>
-      </select>
-    </label>
-    <label>Credit interest (% / month)<input class="form-control" type="number" min="0" step="0.1" [(ngModel)]="seasonInterest"></label>
-    <label>Credit due date<input class="form-control" type="date" [(ngModel)]="seasonDue"></label>
-    <label>Grace days<input class="form-control" type="number" min="0" [(ngModel)]="seasonGrace"></label>
-    <label>Late interest (% / day)<input class="form-control" type="number" min="0" step="0.1" [(ngModel)]="seasonLateInterest"></label>
-  </div>
-
-  <p class="error" *ngIf="feedback">{{ feedback }}</p>
-
-  <div class="button-row">
-    <button type="button" class="btn btn-primary primary-action" (click)="saveSeason()">Save season</button>
-    <button type="button" class="btn secondary-action" (click)="closeForm()">Cancel</button>
-  </div>
-</section>
-
-<!-- Grid Screen (displayed first) -->
-<section class="panel table-panel" *ngIf="!showForm">
+<section class="panel table-panel">
   <div class="panel-title">
     <h2>Season list</h2>
-    <span>{{ seasonService.seasons().length }} seasons</span>
+    <span class="count-badge">{{ filteredSeasons().length }} of {{ seasonService.seasons().length }} seasons</span>
+  </div>
+
+  <!-- GLOBAL SEARCH -->
+  <div class="global-search">
+    <i class="bi bi-search search-icon" aria-hidden="true"></i>
+    <input
+      class="form-control search-input-inline"
+      [(ngModel)]="searchQuery"
+      placeholder="Search by name, date, discount, interest, status…">
   </div>
 
   <p class="error" *ngIf="feedback">{{ feedback }}</p>
+  <p class="empty" *ngIf="loading">Loading seasons…</p>
 
-  <div class="table-wrap" *ngIf="seasonService.seasons().length; else noSeasons">
-    <table>
-      <thead>
-        <tr>
-          <th>Name</th>
-          <th>Dates</th>
-          <th>Cash discount</th>
-          <th>Credit interest</th>
-          <th>Due date</th>
-          <th>Status</th>
-          <th></th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr *ngFor="let season of seasonService.seasons(); trackBy: trackById">
-          <td><b>{{ season.name }}</b></td>
-          <td>{{ season.start_date | date:'dd MMM yyyy' }} – {{ season.end_date | date:'dd MMM yyyy' }}</td>
-          <td>{{ season.discountType === 'amount' ? (season.default_cash_discount | currency:'INR':'symbol':'1.0-0':'en-IN') : season.default_cash_discount + '%' }}</td>
-          <td>{{ season.default_credit_interest_per_month }}% / month</td>
-          <td>{{ season.due_date ? (season.due_date | date:'dd MMM yyyy') : '—' }}</td>
-          <td><span class="status" [class.inactive]="season.active === false">{{ season.active === false ? 'Inactive' : 'Active' }}</span></td>
-          <td><button class="btn danger-button" *ngIf="season.active !== false" (click)="deactivateSeason(season.id)">Deactivate</button></td>
-        </tr>
-      </tbody>
-    </table>
+  <div class="list-wrap" *ngIf="!loading && filteredSeasons().length; else noSeasons">
+    <div class="brand-row season-row" *ngFor="let season of filteredSeasons(); trackBy: trackById">
+
+      <!-- SLANTED CORNER RIBBON (green = active, red = past, yellow = upcoming) -->
+      <div class="ribbon-wrapper" [ngClass]="statusRibbonClass(season)">
+        <div class="corner-ribbon">{{ statusLabel(season) }}</div>
+      </div>
+
+      <!-- SEASON INFO -->
+      <div class="brand-info">
+        <b class="brand-name">{{ season.name }}</b>
+        <span class="manufacturer">
+          {{ season.start_date | date:'dd MMM yyyy' }} – {{ season.end_date | date:'dd MMM yyyy' }}
+          <ng-container *ngIf="season.due_date"> · Due {{ season.due_date | date:'dd MMM yyyy' }}</ng-container>
+        </span>
+
+        <div class="season-meta">
+          <span class="meta-chip">
+            Cash discount:
+            {{ season.discountType === 'percent'
+                ? season.default_cash_discount + '%'
+                : (season.default_cash_discount | currency:'INR':'symbol':'1.0-0':'en-IN') }}
+          </span>
+          <span class="meta-chip">Credit: {{ season.default_credit_interest_per_month }}% / mo</span>
+          <span class="meta-chip">Grace: {{ season.grace_days }} days</span>
+          <span class="meta-chip">Late: {{ season.late_interest_per_day }}% / day</span>
+        </div>
+      </div>
+    </div>
   </div>
-  <ng-template #noSeasons><p class="empty">No seasons configured yet. Tap "Add Season" to create one.</p></ng-template>
+
+  <ng-template #noSeasons>
+    <p class="empty">
+      {{ searchQuery ? 'No seasons match your search.' : 'No seasons configured yet.' }}
+    </p>
+  </ng-template>
 </section>

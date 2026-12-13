@@ -1,5 +1,6 @@
 import { CommonModule, CurrencyPipe, DatePipe } from '@angular/common';
 import { Component, inject } from '@angular/core';
+import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { BillService } from '../core/bill.service';
 import { FarmerService } from '../core/farmer.service';
@@ -10,7 +11,7 @@ import { Bill } from '../models';
 @Component({
   selector: 'app-bills-page',
   standalone: true,
-  imports: [CommonModule, RouterLink, CurrencyPipe, DatePipe],
+  imports: [CommonModule, FormsModule, RouterLink, CurrencyPipe, DatePipe],
   templateUrl: './bills.component.html',
   styleUrls: ['./bills.component.scss'],
 })
@@ -20,9 +21,45 @@ export class BillsPageComponent {
   private readonly tenant = inject(TenantService);
   private readonly notice = inject(NoticeService);
 
+  billSearch = '';
   feedback = '';
 
-  trackById(_: number, bill: Bill): string { return bill.id; }
+  filteredBills(): Bill[] {
+    const q = this.billSearch.trim().toLowerCase();
+    const list = this.billService.bills();
+    if (!q) return list;
+
+    return list.filter(bill => {
+      const haystack = [
+        bill.bill_number,
+        bill.bill_date,
+        this.customerName(bill),
+        bill.payment_type,
+        bill.status,
+        String(bill.total),
+        String(bill.paid_now),
+        String(bill.balance),
+        bill.due_date ?? '',
+      ]
+        .join(' ')
+        .toLowerCase();
+      return haystack.includes(q);
+    });
+  }
+
+  /** Ribbon: green = paid, yellow = credit / part-paid, red = held / void. */
+  billRibbonClass(bill: Bill): string {
+    if (bill.status === 'void' || bill.status === 'held') return 'inactive-ribbon';
+    if (bill.balance > 0) return 'upcoming-ribbon';
+    return 'active-ribbon';
+  }
+
+  billRibbonLabel(bill: Bill): string {
+    if (bill.status === 'void') return 'VOID';
+    if (bill.status === 'held') return 'HELD';
+    if (bill.balance > 0) return 'CREDIT';
+    return 'PAID';
+  }
 
   customerName(bill: Bill): string {
     return bill.farmerName
@@ -35,7 +72,8 @@ export class BillsPageComponent {
   }
 
   canVoid(bill: Bill): boolean {
-    return bill.status === 'held' || (bill.status === 'credit' && bill.payment_type === 'credit' && bill.balance === bill.total);
+    return bill.status === 'held'
+      || (bill.status === 'credit' && bill.payment_type === 'credit' && bill.balance === bill.total);
   }
 
   print(bill: Bill, format: 'a4' | 'thermal' = 'a4'): void {
@@ -73,6 +111,8 @@ export class BillsPageComponent {
       this.feedback = error instanceof Error ? error.message : 'Could not void bill.';
     }
   }
+
+  trackById(_: number, bill: Bill): string { return bill.id; }
 
   private money(value: number): string {
     return `₹${value.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;

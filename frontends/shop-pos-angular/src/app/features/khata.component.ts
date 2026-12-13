@@ -1,5 +1,5 @@
 import { CommonModule, CurrencyPipe, DatePipe } from '@angular/common';
-import { Component, computed, inject } from '@angular/core';
+import { Component, OnInit, computed, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
 import { BillService } from '../core/bill.service';
@@ -16,7 +16,7 @@ import { Farmer, KhataEntry } from '../models';
   templateUrl: './khata.component.html',
   styleUrls: ['./khata.component.scss'],
 })
-export class KhataPageComponent {
+export class KhataPageComponent implements OnInit {
   readonly khataService = inject(KhataService);
   readonly farmerService = inject(FarmerService);
   private readonly billService = inject(BillService);
@@ -30,11 +30,31 @@ export class KhataPageComponent {
   khataPaymentMode = 'Cash';
   paymentNote = '';
   ledgerFarmerId = this.route.snapshot.queryParamMap.get('farmer') ?? '';
+
+  duesSearch = '';
+  ledgerSearch = '';
   feedback = '';
+
+  async ngOnInit(): Promise<void> {
+    try {
+      await Promise.all([
+        this.farmerService.refreshFarmers?.() ?? Promise.resolve(),
+        this.seasonService.refreshSeasons?.() ?? Promise.resolve(),
+        this.billService.refreshBills?.() ?? Promise.resolve(),
+        this.khataService.refreshKhata?.() ?? Promise.resolve(),
+      ]);
+    } catch (error) {
+      console.error('[KhataPage] load failed:', error);
+    }
+  }
 
   readonly farmersWithDues = computed(() =>
     this.farmerService.farmers().filter(f => this.khataService.farmerBalance(f.id) > 0)
   );
+
+  // ---------------------------------------------------------------------------
+  // Payment form
+  // ---------------------------------------------------------------------------
 
   selectedFarmer(): Farmer | undefined {
     return this.farmerService.farmers().find(f => f.id === this.paymentFarmerId);
@@ -91,9 +111,76 @@ export class KhataPageComponent {
     this.openPaymentForm(id);
   }
 
-  filteredLedger(): KhataEntry[] {
-    return this.khataService.khataEntries().filter(e => !this.ledgerFarmerId || e.farmer_id === this.ledgerFarmerId);
+  // ---------------------------------------------------------------------------
+  // Filtered lists
+  // ---------------------------------------------------------------------------
+
+  filteredDues(): Farmer[] {
+    const q = this.duesSearch.trim().toLowerCase();
+    const list = this.farmersWithDues();
+    if (!q) return list;
+    return list.filter(farmer => {
+      const haystack = [
+        farmer.name,
+        farmer.mobile,
+        farmer.village ?? '',
+        String(this.khataService.farmerBalance(farmer.id)),
+        this.farmerOverdue(farmer.id) ? 'overdue' : 'on time',
+        this.lastPayment(farmer.id) ?? '',
+      ]
+        .join(' ')
+        .toLowerCase();
+      return haystack.includes(q);
+    });
   }
+
+  filteredLedger(): KhataEntry[] {
+    const q = this.ledgerSearch.trim().toLowerCase();
+    const scoped = this.khataService.khataEntries()
+      .filter(e => !this.ledgerFarmerId || e.farmer_id === this.ledgerFarmerId);
+    if (!q) return scoped;
+
+    return scoped.filter(entry => {
+      const haystack = [
+        entry.description,
+        entry.billNumber ?? '',
+        this.farmerDisplayName(entry.farmer_id),
+        entry.date ?? entry.created_at ?? '',
+        String(entry.debit ?? 0),
+        String(entry.credit ?? 0),
+        String(entry.balanceAfter ?? ''),
+      ]
+        .join(' ')
+        .toLowerCase();
+      return haystack.includes(q);
+    });
+  }
+
+  // ---------------------------------------------------------------------------
+  // Ribbon helpers
+  // ---------------------------------------------------------------------------
+
+  /** Dues list: red = has outstanding, green = clear. */
+  dueRibbonClass(farmer: Farmer): string {
+    return this.khataService.farmerBalance(farmer.id) > 0 ? 'inactive-ribbon' : 'active-ribbon';
+  }
+
+  dueRibbonLabel(farmer: Farmer): string {
+    return this.khataService.farmerBalance(farmer.id) > 0 ? 'DUE' : 'CLEAR';
+  }
+
+  /** Ledger list: red = debit (bill), green = credit (payment). */
+  entryRibbonClass(entry: KhataEntry): string {
+    return (entry.credit ?? 0) > 0 ? 'active-ribbon' : 'inactive-ribbon';
+  }
+
+  entryRibbonLabel(entry: KhataEntry): string {
+    return (entry.credit ?? 0) > 0 ? 'CREDIT' : 'DEBIT';
+  }
+
+  // ---------------------------------------------------------------------------
+  // Helpers
+  // ---------------------------------------------------------------------------
 
   farmerDisplayName(id: string): string {
     return this.farmerService.farmers().find(f => f.id === id)?.name ?? 'Walk-in customer';

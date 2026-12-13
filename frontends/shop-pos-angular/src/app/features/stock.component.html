@@ -13,7 +13,9 @@
   </button>
 </header>
 
-<!-- Record Stock Screen -->
+<!-- ============================================================= -->
+<!-- Record Stock Screen                                           -->
+<!-- ============================================================= -->
 <section class="panel form-panel" *ngIf="showForm">
   <div class="panel-title">
     <h2>Record stock movement</h2>
@@ -37,7 +39,7 @@
     </label>
     <label>Pack
       <select class="form-select" [(ngModel)]="stockPackId" (ngModelChange)="syncStockLot()">
-        <option *ngFor="let pack of selectedStockProduct()?.packs ?? []; trackBy: trackById" [value]="pack.id">{{ packLabel(pack) }}</option>
+        <option *ngFor="let pack of (selectedStockProduct()?.packs ?? []); trackBy: trackById" [value]="pack.id">{{ packLabel(pack) }}</option>
       </select>
     </label>
     <label *ngIf="stockMode === 'adjustment'">Stock lot
@@ -78,119 +80,117 @@
   </div>
 </section>
 
-<!-- Grids (displayed first) -->
+<!-- ============================================================= -->
+<!-- Stock by product and pack — brands-style rows                 -->
+<!-- ============================================================= -->
 <ng-container *ngIf="!showForm">
   <section class="panel table-panel">
-    <div class="panel-title"><h2>Stock by product and pack</h2></div>
-
-    <!-- Desktop Table -->
-    <div class="table-wrap desktop-only">
-      <table>
-        <thead>
-          <tr>
-            <th>Product</th>
-            <th>Pack</th>
-            <th>Pack quantity</th>
-            <th>Base-unit stock</th>
-            <th>Low-stock level</th>
-          </tr>
-        </thead>
-        <tbody>
-          <ng-container *ngFor="let product of productService.products(); trackBy: trackById">
-            <tr *ngFor="let pack of product.packs ?? []; trackBy: trackById">
-              <td><b>{{ product.name }}</b></td>
-              <td>{{ packLabel(pack) }}</td>
-              <td>{{ productService.stockInPacks(product, pack) | number:'1.0-2' }}</td>
-              <td>{{ (product.stockBase?.[pack.id] ?? 0) | number:'1.0-2' }} {{ baseUnitOf(product) }}</td>
-              <td>{{ product.low_stock_level }} {{ baseUnitOf(product) }}</td>
-            </tr>
-          </ng-container>
-        </tbody>
-      </table>
+    <div class="panel-title">
+      <h2>Stock by product and pack</h2>
+      <span class="count-badge">{{ filteredStock().length }} of {{ allStockRows().length }} pack rows</span>
     </div>
 
-    <!-- Mobile Cards -->
-    <div class="mobile-cards mobile-only">
-      <ng-container *ngFor="let product of productService.products(); trackBy: trackById">
-        <article class="stock-card" *ngFor="let pack of product.packs ?? []; trackBy: trackById">
-          <div class="card-head">
-            <b>{{ product.name }}</b>
-            <span class="pack-badge">{{ packLabel(pack) }}</span>
-          </div>
-          <div class="card-row">
-            <span>Pack quantity</span>
-            <strong>{{ productService.stockInPacks(product, pack) | number:'1.0-2' }}</strong>
-          </div>
-          <div class="card-row">
-            <span>Base-unit stock</span>
-            <strong>{{ (product.stockBase?.[pack.id] ?? 0) | number:'1.0-2' }} {{ baseUnitOf(product) }}</strong>
-          </div>
-          <div class="card-row">
-            <span>Low-stock level</span>
-            <strong>{{ product.low_stock_level }} {{ baseUnitOf(product) }}</strong>
-          </div>
-        </article>
-      </ng-container>
+    <div class="global-search">
+      <i class="bi bi-search search-icon" aria-hidden="true"></i>
+      <input class="form-control search-input-inline"
+             [(ngModel)]="stockSearch"
+             placeholder="Search by product, pack, stock, low-stock level…">
     </div>
+
+    <div class="list-wrap" *ngIf="filteredStock().length; else noStock">
+      <div class="brand-row stock-row" *ngFor="let row of filteredStock(); trackBy: trackByRow">
+
+        <!-- Ribbon: green when stock is above low-stock threshold, red when at/below -->
+        <div class="ribbon-wrapper"
+             [ngClass]="row.baseStock <= row.product.low_stock_level ? 'inactive-ribbon' : 'active-ribbon'">
+          <div class="corner-ribbon">
+            {{ row.baseStock <= row.product.low_stock_level ? 'LOW' : 'OK' }}
+          </div>
+        </div>
+
+        <div class="brand-info">
+          <b class="brand-name">{{ row.product.name }}</b>
+          <span class="manufacturer">
+            Pack: {{ packLabel(row.pack) }}
+            <ng-container *ngIf="row.product.grade"> · {{ row.product.grade }}</ng-container>
+            <ng-container *ngIf="row.product.hsn"> · HSN {{ row.product.hsn }}</ng-container>
+          </span>
+
+          <div class="stock-meta">
+            <span class="meta-chip">
+              Pack qty: {{ row.packQty | number:'1.0-2' }}
+            </span>
+            <span class="meta-chip">
+              Base stock: {{ row.baseStock | number:'1.0-2' }} {{ baseUnitOf(row.product) }}
+            </span>
+            <span class="meta-chip">
+              Low threshold: {{ row.product.low_stock_level }} {{ baseUnitOf(row.product) }}
+            </span>
+            <span class="meta-chip"
+                  *ngIf="row.baseStock <= row.product.low_stock_level"
+                  style="background:#fde2e1;color:#9a0000;">
+              Low stock
+            </span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <ng-template #noStock>
+      <p class="empty">
+        {{ stockSearch ? 'No stock rows match your search.' : 'No stock rows yet.' }}
+      </p>
+    </ng-template>
   </section>
 
+  <!-- ============================================================= -->
+  <!-- Stock ledger — brands-style rows                              -->
+  <!-- ============================================================= -->
   <section class="panel table-panel">
-    <div class="panel-title"><h2>Stock ledger</h2></div>
+    <div class="panel-title">
+      <h2>Stock ledger</h2>
+      <span class="count-badge">{{ filteredLedger().length }} entries</span>
+    </div>
 
-    <ng-container *ngIf="stockService.stockLedger().length; else noLedger">
-      <!-- Desktop Table -->
-      <div class="table-wrap desktop-only">
-        <table>
-          <thead>
-            <tr>
-              <th>Date</th>
-              <th>Product</th>
-              <th>Movement</th>
-              <th>Quantity</th>
-              <th>Balance</th>
-              <th>Batch / reason</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr *ngFor="let entry of stockService.stockLedger(); trackBy: trackById">
-              <td>{{ entry.date | date:'dd MMM yyyy' }}</td>
-              <td><b>{{ entry.productName }}</b></td>
-              <td>{{ entry.type }}</td>
-              <td>{{ entry.quantityBase | number:'1.0-2' }}</td>
-              <td>{{ entry.balanceBase | number:'1.0-2' }}</td>
-              <td>{{ entry.batchNo || entry.reason || '—' }}</td>
-            </tr>
-          </tbody>
-        </table>
+    <div class="global-search">
+      <i class="bi bi-search search-icon" aria-hidden="true"></i>
+      <input class="form-control search-input-inline"
+             [(ngModel)]="ledgerSearch"
+             placeholder="Search by product, type, batch, reason, quantity…">
+    </div>
+
+    <div class="list-wrap" *ngIf="filteredLedger().length; else noLedger">
+      <div class="brand-row stock-row" *ngFor="let entry of filteredLedger(); trackBy: trackById">
+
+        <div class="ribbon-wrapper" [ngClass]="entryRibbonClass(entry)">
+          <div class="corner-ribbon">{{ entryRibbonLabel(entry) }}</div>
+        </div>
+
+        <div class="brand-info">
+          <b class="brand-name">{{ entry.productName }}</b>
+          <span class="manufacturer">
+            {{ entry.date | date:'dd MMM yyyy' }}
+            <ng-container *ngIf="entry.batchNo"> · Batch {{ entry.batchNo }}</ng-container>
+            <ng-container *ngIf="entry.reason"> · {{ entry.reason }}</ng-container>
+          </span>
+
+          <div class="stock-meta">
+            <span class="meta-chip">
+              Quantity: {{ entry.quantityBase | number:'1.0-2' }}
+            </span>
+            <span class="meta-chip">
+              Balance: {{ entry.balanceBase | number:'1.0-2' }}
+            </span>
+            <span class="meta-chip">{{ entry.type }}</span>
+          </div>
+        </div>
       </div>
+    </div>
 
-      <!-- Mobile Cards -->
-      <div class="mobile-cards mobile-only">
-        <article class="stock-card" *ngFor="let entry of stockService.stockLedger(); trackBy: trackById">
-          <div class="card-head">
-            <b>{{ entry.productName }}</b>
-            <span class="pack-badge">{{ entry.type }}</span>
-          </div>
-          <div class="card-row">
-            <span>Date</span>
-            <strong>{{ entry.date | date:'dd MMM yyyy' }}</strong>
-          </div>
-          <div class="card-row">
-            <span>Quantity</span>
-            <strong>{{ entry.quantityBase | number:'1.0-2' }}</strong>
-          </div>
-          <div class="card-row">
-            <span>Balance</span>
-            <strong>{{ entry.balanceBase | number:'1.0-2' }}</strong>
-          </div>
-          <div class="card-row">
-            <span>Batch / reason</span>
-            <strong>{{ entry.batchNo || entry.reason || '—' }}</strong>
-          </div>
-        </article>
-      </div>
-    </ng-container>
-
-    <ng-template #noLedger><p class="empty">No stock movements recorded yet.</p></ng-template>
+    <ng-template #noLedger>
+      <p class="empty">
+        {{ ledgerSearch ? 'No ledger entries match your search.' : 'No stock movements recorded yet.' }}
+      </p>
+    </ng-template>
   </section>
 </ng-container>

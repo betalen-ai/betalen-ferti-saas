@@ -7,6 +7,8 @@ h1 { font-size: clamp(24px, 3vw, 36px); margin: 4px 0; }
 
 .panel {
   min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
   background: #fff;
   border: 1.5px solid #cbd5ce;
   border-radius: 12px;
@@ -25,23 +27,37 @@ h1 { font-size: clamp(24px, 3vw, 36px); margin: 4px 0; }
   border-radius: 20px; font-weight: 700; font-size: 14px;
 }
 
-/* ---------- SEARCH / FILTERS ---------- */
+/* ---------- GLOBAL SEARCH (single source of truth) ---------- */
+.global-search {
+  position: relative;
+  margin-bottom: 16px;
+}
+.global-search .search-icon {
+  position: absolute;
+  left: 14px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: #5c6b62;
+  font-size: 16px;
+  line-height: 1;
+  pointer-events: none;
+}
 .search-input-inline {
-  padding: 0 14px; min-height: 42px; font-size: 14px;
-  background-color: #fbfcfa; border: 1.5px solid #cbd5ce; border-radius: 8px;
-  width: 100%; box-sizing: border-box;
+  padding: 0 14px 0 40px;   /* room for the icon */
+  min-height: 46px;
+  font-size: 15px;
+  background-color: #fbfcfa;
+  border: 1.5px solid #cbd5ce;
+  border-radius: 8px;
+  width: 100%;
+  box-sizing: border-box;
 }
 .search-input-inline:focus {
-  background-color: #fff; border-color: #0b6b3a; outline: none;
+  background-color: #fff;
+  border-color: #0b6b3a;
+  outline: none;
   box-shadow: 0 0 0 3px rgba(11, 107, 58, 0.1);
 }
-.filters {
-  display: grid;
-  grid-template-columns: minmax(220px, 2fr) repeat(3, minmax(150px, 1fr)) auto;
-  gap: 10px; align-items: center;
-  margin-bottom: 12px;
-}
-.filter-check { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; color: #33423a; }
 
 /* ---------- LIST ---------- */
 .list-wrap {
@@ -70,6 +86,7 @@ h1 { font-size: clamp(24px, 3vw, 36px); margin: 4px 0; }
 .manufacturer { font-size: 14px; color: #5c6b62; word-break: break-word; }
 
 .empty { color: #5c6b62; padding: 30px 0; margin: 0; text-align: center; font-size: 16px; }
+.error { color: #b00020; font-weight: 600; margin: 8px 0; }
 
 /* ---------- PRODUCT ROW extras ---------- */
 .product-meta { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
@@ -88,7 +105,6 @@ h1 { font-size: clamp(24px, 3vw, 36px); margin: 4px 0; }
   overflow: hidden;
   background: #fbfcfa;
 }
-
 .packs-title {
   font-size: 12px;
   font-weight: 700;
@@ -97,18 +113,16 @@ h1 { font-size: clamp(24px, 3vw, 36px); margin: 4px 0; }
   background: #edf7ec;
   border-bottom: 1px solid #d5ddd7;
 }
-
 .packs-table { font-size: 13px; color: #14211a; }
 
 .packs-head,
 .packs-row {
   display: grid;
-  grid-template-columns: 1.2fr 0.9fr 0.8fr 0.8fr 0.8fr 0.6fr;
+  grid-template-columns: 1.2fr 0.9fr 0.9fr 0.9fr 0.6fr;   /* 5 cols: size mrp cash credit loose */
   gap: 8px;
   padding: 6px 10px;
   align-items: center;
 }
-
 .packs-head {
   font-weight: 700;
   font-size: 12px;
@@ -116,7 +130,6 @@ h1 { font-size: clamp(24px, 3vw, 36px); margin: 4px 0; }
   background: #fff;
   border-bottom: 1px solid #e0e6e1;
 }
-
 .packs-row:nth-child(odd) { background: #fff; }
 .packs-row:nth-child(even) { background: #f6faf7; }
 
@@ -147,9 +160,7 @@ h1 { font-size: clamp(24px, 3vw, 36px); margin: 4px 0; }
 /* ---------- FORM ---------- */
 .form-grid.three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
 .form-grid label { display: flex; flex-direction: column; gap: 6px; font-weight: 600; font-size: 13px; color: #33423a; }
-
 .form-grid label.full { grid-column: 1 / -1; }
-
 .form-grid label .picked-name {
   display: block;
   margin-top: 4px;
@@ -159,7 +170,8 @@ h1 { font-size: clamp(24px, 3vw, 36px); margin: 4px 0; }
 }
 
 .pack-form {
-  display: grid; grid-template-columns: 120px repeat(7, minmax(0, 1fr)) 180px;
+  display: grid;
+  grid-template-columns: 120px repeat(6, minmax(0, 1fr)) 160px;
   gap: 10px; align-items: end;
   border: 1px solid #d5ddd7; border-radius: 8px; padding: 12px; margin-bottom: 10px;
   background: #fbfcfa;
@@ -168,20 +180,19 @@ h1 { font-size: clamp(24px, 3vw, 36px); margin: 4px 0; }
 .pack-form .check { flex-direction: row; align-items: center; gap: 6px; }
 .pack-heading h3 { margin: 12px 0 6px; font-size: 16px; }
 .button-row { display: flex; gap: 10px; margin-top: 16px; flex-wrap: wrap; }
-.error { color: #b00020; font-weight: 600; margin: 8px 0; }
+.danger-button { border: 1.5px solid #b42318; background: #fff; color: #b42318; }
+.danger-button:hover { background: #fff1f0; }
 
 /* ---------- RESPONSIVE ---------- */
 @media (max-width: 1100px) {
   .form-grid.three { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .pack-form { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 @media (max-width: 720px) {
   .panel { padding: 14px; }
   .form-grid.three { grid-template-columns: 1fr; }
   .pack-form { grid-template-columns: 1fr 1fr; }
-  .filters { grid-template-columns: 1fr; }
   .brand-row { padding: 14px; padding-right: 88px; }
   .ribbon-wrapper { width: 85px; height: 85px; }
   .corner-ribbon { top: 18px; right: -28px; width: 120px; font-size: 10px; padding: 4px 0; }
@@ -202,8 +213,29 @@ h1 { font-size: clamp(24px, 3vw, 36px); margin: 4px 0; }
   .packs-row span:nth-child(2),
   .packs-row span:nth-child(3),
   .packs-row span:nth-child(4),
-  .packs-row span:nth-child(5),
-  .packs-row span:nth-child(6) { font-size: 12px; }
+  .packs-row span:nth-child(5) { font-size: 12px; }
+}
+
+@media (max-width: 500px) {
+  .page-heading { flex-direction: column; align-items: flex-start; gap: 10px; }
+  .page-heading p { font-size: 14px; }
+  .header-actions { width: 100%; }
+  .add-btn { width: 100%; min-height: 44px; font-size: 15px; }
+
+  .panel { padding: 14px; }
+  .form-grid.three { grid-template-columns: 1fr; }
+
+  .panel-title { flex-direction: column; align-items: flex-start; gap: 6px; }
+  .panel-title h2 { font-size: 18px; }
+
+  .search-input-inline { min-height: 42px; font-size: 14px; padding-left: 36px; }
+
+  .button-row { flex-direction: column; }
+  .button-row .btn,
+  .button-row .primary-action,
+  .button-row .secondary-action {
+    width: 100%; min-height: 44px; font-size: 15px;
+  }
 }
 
 @media (max-width: 420px) {
