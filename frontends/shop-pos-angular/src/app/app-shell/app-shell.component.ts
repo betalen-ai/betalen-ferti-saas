@@ -10,6 +10,7 @@ const navigation = [
   { label: 'New Sale', route: '/app/pos', icon: 'bi-cart-plus' },
   { label: 'Products', route: '/app/products', icon: 'bi-box-seam' },
   { label: 'Brands', route: '/app/brands', icon: 'bi-tag' },
+  { label: 'Categories', route: '/app/categories', icon: 'bi-list' },
   { label: 'Stock', route: '/app/stock', icon: 'bi-boxes' },
   { label: 'Farmers', route: '/app/farmers', icon: 'bi-people' },
   { label: 'Khata', route: '/app/khata', icon: 'bi-journal-text' },

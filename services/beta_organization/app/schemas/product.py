@@ -4,6 +4,7 @@ from typing import Annotated
 
 from pydantic import Field, field_validator
 from app.schemas.common import Qty0, RecordOut, TenantIn, blank_to_none
+from app.schemas.pack import PackOut
 
 
 class ProductCreate(TenantIn):
@@ -45,3 +46,4 @@ class ProductOut(RecordOut):
     unit_type: str
     low_stock_level: Decimal
     active: bool
+    packs: list[PackOut] = []          # ← NEW

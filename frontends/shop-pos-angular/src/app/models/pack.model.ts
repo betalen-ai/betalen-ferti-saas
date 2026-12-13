@@ -12,6 +12,7 @@ export interface PackCreate extends TenantIn {
   allow_loose_sale?: boolean;
   active?: boolean;
 }
+
 export interface PackUpdate extends TenantIn {
   mrp?: number | null;
   cash_price?: number | null;
@@ -20,6 +21,7 @@ export interface PackUpdate extends TenantIn {
   allow_loose_sale?: boolean | null;
   active?: boolean | null;
 }
+
 export interface Pack extends RecordOut {
   product_id: string;
   size: number;
@@ -32,6 +34,7 @@ export interface Pack extends RecordOut {
   allow_loose_sale: boolean;
   active: boolean;
 }
+
 export interface ProductPackInput {
   label: string;
   size: number;
