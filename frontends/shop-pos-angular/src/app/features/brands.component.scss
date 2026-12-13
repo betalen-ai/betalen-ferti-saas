@@ -1,47 +1,151 @@
 :host { display: block; max-width: 1600px; margin: 0 auto; }
 
-.page-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 0 0 22px; }
+.page-heading { margin: 0 0 22px; }
 .page-heading p { margin: 0; color: #5c6b62; }
 h1 { font-size: clamp(24px, 3vw, 36px); margin: 4px 0; }
 .eyebrow { font-size: 14px; font-weight: 800; letter-spacing: .1em; color: #0b6b3a; }
 
-.panel { min-width: 0; background: #fff; border: 1.5px solid #cbd5ce; border-radius: 12px; padding: 20px; box-shadow: 0 2px 6px #14211a08; }
-.form-panel, .table-panel { margin-bottom: 16px; }
+.panel { 
+  min-width: 0; 
+  background: #fff; 
+  border: 1.5px solid #cbd5ce; 
+  border-radius: 12px; 
+  padding: 20px; 
+  box-shadow: 0 2px 6px #14211a08; 
+}
+.table-panel { margin-bottom: 16px; }
+
 .panel-title { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-bottom: 16px; flex-wrap: wrap; }
 .panel-title h2 { margin: 0; font-size: 20px; }
+.count-badge { background: #edf7ec; color: #0b6b3a; padding: 4px 10px; border-radius: 20px; font-weight: 700; font-size: 14px; }
 
-.form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
-.form-grid label { display: block; min-width: 0; font-weight: 700; }
-.form-control { min-height: 52px; margin-top: 6px; font-size: 16px; }
-.wide { grid-column: 1 / -1; }
+/* SEARCH BAR */
+.search-container { position: relative; margin-bottom: 20px; }
+.search-icon { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: #5c6b62; font-size: 18px; }
+.search-input { padding-left: 40px; min-height: 48px; font-size: 16px; background-color: #fbfcfa; border: 1.5px solid #cbd5ce; border-radius: 8px; width: 100%; box-sizing: border-box; }
+.search-input:focus { background-color: #fff; border-color: #0b6b3a; outline: none; box-shadow: 0 0 0 3px rgba(11, 107, 58, 0.1); }
 
-.warn { margin: 10px 0 0; color: #a76a00; font-weight: 700; }
-.empty { color: #5c6b62; padding: 10px 0; margin: 0; }
-.error { color: #b42318 !important; }
+/* LIST CONTAINER */
+.list-wrap { 
+  display: flex; 
+  flex-direction: column; 
+  border: 1px solid #d5ddd7; 
+  border-radius: 8px; 
+  overflow: hidden; /* Critical: keeps the ribbon trapped inside the list boundary */
+}
 
-.button-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
-.primary-action, .secondary-action, .danger-button { min-height: 48px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; font-size: 16px; font-weight: 800; white-space: nowrap; }
-.primary-action { min-height: 52px; font-size: 17px; }
-.danger-button { border: 1.5px solid #b42318; background: #fff; color: #b42318; }
-.danger-button:hover { background: #fff1f0; }
+.brand-row {
+  display: flex;
+  align-items: center;
+  padding: 16px;
+  padding-right: 100px; /* Leaves room so long text doesn't hit the ribbon */
+  border-bottom: 1px solid #e0e6e1;
+  background: #fff;
+  transition: background 0.15s ease;
+  position: relative;
+}
 
-.table-wrap { overflow: auto; max-height: 560px; border: 1px solid #d5ddd7; border-radius: 8px; }
-table { width: 100%; border-collapse: separate; border-spacing: 0; min-width: 720px; }
-th, td { height: 56px; padding: 10px 12px; border-bottom: 1px solid #e0e6e1; text-align: left; vertical-align: middle; }
-thead th { position: sticky; top: 0; z-index: 1; background: #f7f7f2; font-weight: 800; border-bottom: 1.5px solid #cbd5ce; }
-tbody tr:nth-child(even) { background: #fbfcfa; }
-tbody tr:last-child td { border-bottom: 0; }
+.brand-row:last-child { border-bottom: none; }
+.brand-row:nth-child(even) { background: #fbfcfa; }
+.brand-row:hover { background: #f1f7f3; }
 
-.status { display: inline-block; padding: 4px 9px; border-radius: 20px; background: #edf7ec; color: #0b6b3a; font-weight: 700; }
-.status.inactive { background: #f1f3f1; color: #59635c; }
-.row-actions { display: flex; gap: 6px; }
-.row-actions .btn { min-height: 44px; padding: 6px 10px; }
+/* TEXT INFO */
+.brand-info {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
 
-@media (max-width: 500px) {
-  .page-heading { flex-direction: row; align-items: center; gap: 12px; }
-  .page-heading p { font-size: 14px; }
-  .add-btn { flex-shrink: 0; min-height: 44px; padding: 8px 14px; font-size: 15px; }
+.brand-name { font-size: 16px; color: #14211a; }
+.manufacturer { font-size: 14px; color: #5c6b62; }
+.product-count { font-size: 13px; color: #0b6b3a; font-weight: 600; margin-top: 4px; }
+
+.empty { color: #5c6b62; padding: 30px 0; margin: 0; text-align: center; font-size: 16px; }
+
+/* =========================================
+   THE SLANTED CORNER RIBBON (No Gaps)
+   ========================================= */
+
+.ribbon-wrapper {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 100px; 
+  height: 100px;
+  overflow: hidden; /* Clips the ribbon perfectly to a triangle */
+  z-index: 10;
+}
+
+.corner-ribbon {
+  position: absolute;
+  top: 22px;    
+  right: -32px; 
+  width: 140px;
+  padding: 5px 0;
+  
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 900;
+  letter-spacing: 1.5px;
+  text-align: center;
+  text-transform: uppercase;
+  
+  /* The perfect diagonal slash */
+  transform: rotate(45deg);
+  box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+}
+
+/* The 3D Fold shadows under the ribbon */
+.ribbon-wrapper::before,
+.ribbon-wrapper::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  border-style: solid;
+}
+
+.ribbon-wrapper::before {
+  top: 0;
+  left: 0;
+  border-width: 6px 6px 0 0;
+}
+
+.ribbon-wrapper::after {
+  bottom: 0;
+  right: 0;
+  border-width: 6px 6px 0 0;
+}
+
+/* COLORS: ACTIVE (Green) */
+.active-ribbon .corner-ribbon { background-color: #66cc00; }
+.active-ribbon::before { border-color: #4c9900 transparent transparent transparent; }
+.active-ribbon::after { border-color: transparent #4c9900 transparent transparent; }
+
+/* COLORS: INACTIVE (Red) */
+.inactive-ribbon .corner-ribbon { background-color: #d32f2f; }
+.inactive-ribbon::before { border-color: #9a0000 transparent transparent transparent; }
+.inactive-ribbon::after { border-color: transparent #9a0000 transparent transparent; }
+
+/* MOBILE ADJUSTMENTS */
+@media (max-width: 600px) {
   .panel { padding: 14px; }
-  .form-grid { grid-template-columns: 1fr; }
-  .wide { grid-column: auto; }
+  
+  .brand-row {
+    padding: 14px;
+    padding-right: 85px; /* Slightly tighter padding for mobile */
+  }
+  
+  .ribbon-wrapper {
+    width: 85px;
+    height: 85px;
+  }
+  
+  .corner-ribbon {
+    top: 18px;
+    right: -28px;
+    width: 120px;
+    font-size: 10px;
+    padding: 4px 0;
+  }
 }

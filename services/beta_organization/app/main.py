@@ -13,6 +13,7 @@ from app.routes import (
     packs,
     payments,
     products,
+    master_products,
     roles,
     seasons,
     settings,
@@ -35,6 +36,7 @@ app.include_router(subscriptions.router, prefix="/api/v1/subscriptions", tags=["
 app.include_router(brands.router, prefix="/api/v1")
 app.include_router(categories.router, prefix="/api/v1")
 app.include_router(products.router, prefix="/api/v1")
+app.include_router(master_products.router, prefix="/api/v1")
 app.include_router(packs.router, prefix="/api/v1")
 app.include_router(farmers.router, prefix="/api/v1")
 app.include_router(seasons.router, prefix="/api/v1")

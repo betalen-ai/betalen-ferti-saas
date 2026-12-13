@@ -5,16 +5,15 @@
     <p>Products can have several pack sizes with separate prices and stock.</p>
   </div>
   <div class="header-actions" *ngIf="activeView === 'grid'">
-    <button type="button" class="btn secondary-action" (click)="openCategories()">
-      Categories
-    </button>
     <button type="button" class="btn btn-primary primary-action add-btn" (click)="openAddProduct()">
       <i class="bi bi-plus-lg"></i> Add Product
     </button>
   </div>
 </header>
 
-<!-- Add / Edit Product Screen -->
+<!-- ============================================================= -->
+<!-- Add / Edit Product Screen                                     -->
+<!-- ============================================================= -->
 <section class="panel form-panel" *ngIf="activeView === 'product'">
   <div class="panel-title">
     <h2>{{ editingProductId ? 'Edit product and packs' : 'Add product and packs' }}</h2>
@@ -24,31 +23,66 @@
   </div>
 
   <div class="form-grid three">
-    <label>Product name<input class="form-control" [(ngModel)]="productName" placeholder="e.g. DAP"></label>
+
+    <!-- MASTER PRODUCT PICKER — drives name / grade / hsn -->
+    <label class="full">
+      Product
+      <select class="form-select" [(ngModel)]="masterProductId" (ngModelChange)="onMasterProductPicked($event)"
+        [disabled]="!!editingProductId">
+        <option value="">— Choose a product —</option>
+        <option *ngFor="let mp of masterProductService.masterProducts(); trackBy: trackById" [value]="mp.id">
+          {{ masterProductLabel(mp) }}
+        </option>
+      </select>
+
+      <small class="picked-name" *ngIf="productName">
+        Selected: <strong>{{ productName }}</strong>
+      </small>
+    </label>
+
     <label>Brand
       <select class="form-select" [(ngModel)]="productBrand">
         <option value="">Choose brand</option>
         <option *ngFor="let brand of activeBrands(); trackBy: trackById" [value]="brand.id">{{ brand.name }}</option>
       </select>
     </label>
+
     <label>Category
       <select class="form-select" [(ngModel)]="productCategory" (ngModelChange)="syncProductType()">
         <option value="">Choose category</option>
-        <option *ngFor="let category of activeCategories(); trackBy: trackById" [value]="category.id">{{ category.name }}</option>
+        <option *ngFor="let category of activeCategories(); trackBy: trackById" [value]="category.id">{{ category.name
+          }}</option>
       </select>
     </label>
+
     <label>Type
       <select class="form-select" [(ngModel)]="productType">
-        <option>Solid</option><option>Liquid</option><option>Item</option>
+        <option>Solid</option>
+        <option>Liquid</option>
+        <option>Item</option>
       </select>
     </label>
-    <label>Composition / grade<input class="form-control" [(ngModel)]="productGrade" placeholder="e.g. 18-46-0"></label>
-    <label>HSN code<input class="form-control" [(ngModel)]="productHsn"></label>
-    <label>GST %<input class="form-control" type="number" min="0" [(ngModel)]="productGst"></label>
-    <label>Low stock level ({{ baseUnit }})<input class="form-control" type="number" min="0" [(ngModel)]="productLowStock"></label>
+
+    <label>Composition / grade
+      <input class="form-control" [(ngModel)]="productGrade" readonly placeholder="Auto-filled from master catalog">
+    </label>
+
+    <label>HSN code
+      <input class="form-control" [(ngModel)]="productHsn" readonly placeholder="Auto-filled from master catalog">
+    </label>
+
+    <label>GST %
+      <input class="form-control" type="number" min="0" [(ngModel)]="productGst">
+    </label>
+
+    <label>Low stock level ({{ baseUnit }})
+      <input class="form-control" type="number" min="0" [(ngModel)]="productLowStock">
+    </label>
   </div>
 
-  <div class="panel-title pack-heading"><h3>Packs</h3></div>
+  <div class="panel-title pack-heading">
+    <h3>Packs</h3>
+  </div>
   <div class="pack-form" *ngFor="let pack of draftPacks; let i = index">
     <strong>Pack {{ i + 1 }}</strong>
     <label>Label<input class="form-control" [(ngModel)]="pack.label" placeholder="Auto-generated"></label>
@@ -62,10 +96,12 @@
     <label>Cash price (₹)<input class="form-control" type="number" min="0" [(ngModel)]="pack.cashPrice"></label>
     <label>Credit price (₹)<input class="form-control" type="number" min="0" [(ngModel)]="pack.creditPrice"></label>
     <label class="check"><input type="checkbox" [(ngModel)]="pack.looseAllowed"> Allow loose sales</label>
-    <button type="button" class="btn danger-button" *ngIf="draftPacks.length > 1" (click)="removeDraftPack(i)">Remove pack</button>
+    <button type="button" class="btn danger-button" *ngIf="draftPacks.length > 1" (click)="removeDraftPack(i)">Remove
+      pack</button>
   </div>
 
-  <button type="button" class="btn secondary-action add-pack" (click)="addDraftPack()"><i class="bi bi-plus-lg"></i> Add another pack</button>
+  <button type="button" class="btn secondary-action add-pack" (click)="addDraftPack()"><i class="bi bi-plus-lg"></i> Add
+    another pack</button>
   <p class="error" *ngIf="feedback">{{ feedback }}</p>
   <div class="button-row">
     <button type="button" class="btn btn-primary primary-action" (click)="saveProduct()">
@@ -75,84 +111,94 @@
   </div>
 </section>
 
-<!-- Categories Screen -->
-<section class="panel form-panel category-panel" *ngIf="activeView === 'categories'">
-  <div class="panel-title">
-    <h2>Categories</h2>
-    <button type="button" class="btn secondary-action" (click)="closeForm()">
-      <i class="bi bi-arrow-left"></i> Back to products
-    </button>
-  </div>
-  <div class="category-form">
-    <label>Category name<input class="form-control" [(ngModel)]="categoryName"></label>
-    <label>Type
-      <select class="form-select" [(ngModel)]="categoryType">
-        <option>Solid</option><option>Liquid</option><option>Item</option>
-      </select>
-    </label>
-    <label>Default GST %<input class="form-control" type="number" min="0" [(ngModel)]="categoryGst"></label>
-    <div class="category-buttons">
-      <button type="button" class="btn btn-primary primary-action" (click)="saveCategory()">
-        {{ editingCategoryId ? 'Save category' : 'Add category' }}
-      </button>
-      <button *ngIf="editingCategoryId" type="button" class="btn secondary-action" (click)="resetCategoryForm()">Cancel edit</button>
-    </div>
-  </div>
-  <p class="error" *ngIf="feedback">{{ feedback }}</p>
-  <div class="category-list">
-    <div class="category-row" *ngFor="let category of categoryService.categories(); trackBy: trackById">
-      <span>{{ category.name }} · {{ category.product_type }} · {{ category.active ? 'Active' : 'Inactive' }}</span>
-      <button *ngIf="category.active" type="button" class="btn secondary-action" (click)="editCategory(category.id)">Edit</button>
-      <button *ngIf="category.active" type="button" class="btn danger-button" (click)="deactivateCategory(category.id)">Deactivate</button>
-    </div>
-  </div>
-</section>
-
-<!-- Product Catalog Grid (displayed first) -->
+<!-- ============================================================= -->
+<!-- Product Catalog — single global search                        -->
+<!-- ============================================================= -->
 <section class="panel table-panel" *ngIf="activeView === 'grid'">
   <div class="panel-title">
     <h2>Product catalog</h2>
-    <div class="filters">
-      <input class="form-control" [(ngModel)]="catalogSearch" placeholder="Search products">
-      <select class="form-select" [(ngModel)]="catalogCategory">
-        <option value="">All categories</option>
-        <option *ngFor="let category of categoryService.categories(); trackBy: trackById" [value]="category.id">{{ category.name }}</option>
-      </select>
-      <select class="form-select" [(ngModel)]="catalogBrand">
-        <option value="">All brands</option>
-        <option *ngFor="let brand of brandService.brands(); trackBy: trackById" [value]="brand.id">{{ brand.name }}</option>
-      </select>
-      <select class="form-select" [(ngModel)]="catalogStatus">
-        <option value="all">All statuses</option>
-        <option value="active">Active</option>
-        <option value="inactive">Inactive</option>
-      </select>
-      <label class="filter-check"><input type="checkbox" [(ngModel)]="lowStockOnly"> Low stock only</label>
-    </div>
+    <span class="count-badge">{{ filteredProducts().length }} products</span>
+  </div>
+
+  <!-- Single global search across product, brand, category, packs, HSN, grade -->
+  <div class="global-search">
+    <i class="bi bi-search search-icon" aria-hidden="true"></i>
+    <input class="form-control search-input-inline" [(ngModel)]="catalogSearch"
+      placeholder="Search by product, brand, category, pack, grade or HSN…">
   </div>
 
   <p class="error" *ngIf="feedback">{{ feedback }}</p>
+  <p class="empty" *ngIf="referenceLoading">Loading products…</p>
 
-  <div class="table-wrap" *ngIf="filteredProducts().length; else noProducts">
-    <table>
-      <thead><tr><th>Product</th><th>Brand / Category</th><th>Packs</th><th>Stock</th><th>Cash price</th><th>Status</th><th>Action</th></tr></thead>
-      <tbody>
-        <tr *ngFor="let product of filteredProducts(); trackBy: trackById">
-          <td><b>{{ product.name }}</b><small class="table-sub">{{ product.grade || '' }}</small></td>
-          <td>{{ brandService.brandName(product.brand_id ?? '') }}<small class="table-sub">{{ categoryService.categoryName(product.category_id ?? '') }}</small></td>
-          <td>{{ (product.packs ?? []).length }} pack(s)<small class="table-sub">{{ packSummary(product) }}</small></td>
-          <td>{{ productService.totalStock(product) | number:'1.0-2' }} {{ baseUnitOf(product) }}</td>
-          <td>{{ (product.packs?.[0]?.cash_price ?? 0) | currency:'INR':'symbol':'1.0-0':'en-IN' }}</td>
-          <td><span class="status" [class.inactive]="!product.active">{{ product.active ? 'Active' : 'Inactive' }}</span></td>
-          <td>
-            <div class="row-actions">
-              <button *ngIf="product.active" type="button" class="btn secondary-action" (click)="editProduct(product)">Edit</button>
-              <button *ngIf="product.active" type="button" class="btn danger-button" (click)="deactivateProduct(product.id)">Deactivate</button>
+  <div class="list-wrap" *ngIf="!referenceLoading && filteredProducts().length; else noProducts">
+    <div class="brand-row product-row" *ngFor="let product of filteredProducts(); trackBy: trackById">
+
+      <div class="ribbon-wrapper" [ngClass]="product.active ? 'active-ribbon' : 'inactive-ribbon'">
+        <div class="corner-ribbon">
+          {{ product.active ? 'ACTIVE' : 'INACTIVE' }}
+        </div>
+      </div>
+
+      <div class="brand-info product-info">
+        <b class="brand-name">{{ product.name }}</b>
+        <span class="manufacturer">
+          {{ brandService.brandName(product.brand_id ?? '') }}
+          · {{ categoryService.categoryName(product.category_id ?? '') }}
+          <ng-container *ngIf="product.grade"> · {{ product.grade }}</ng-container>
+          <ng-container *ngIf="product.hsn"> · HSN {{ product.hsn }}</ng-container>
+        </span>
+
+        <div class="product-meta">
+          <span class="meta-chip">
+            Packs: {{ product.packs.length }} ({{ packSummary(product) || '—' }})
+          </span>
+          <span class="meta-chip">
+            Stock: {{ productService.totalStock(product) | number:'1.0-2' }} {{ baseUnitOf(product) }}
+          </span>
+          <span class="meta-chip">
+            Cash: {{ (product.packs[0]?.cash_price ?? 0) | currency:'INR':'symbol':'1.0-0':'en-IN' }}
+          </span>
+          <span class="meta-chip" *ngIf="productService.totalStock(product) <= product.low_stock_level"
+            style="background:#fde2e1;color:#9a0000;">
+            Low stock
+          </span>
+        </div>
+
+        <div class="packs-block" *ngIf="product.packs.length; else noPacks">
+          <div class="packs-title">Packs ({{ product.packs.length }})</div>
+          <div class="packs-table">
+            <div class="packs-head">
+              <span>Label</span>
+              <span>Size</span>
+              <span>MRP</span>
+              <span>Cash</span>
+              <span>Credit</span>
+              <span>Loose</span>
             </div>
-          </td>
-        </tr>
-      </tbody>
-    </table>
+            <div class="packs-row" *ngFor="let pack of product.packs; trackBy: trackPackById">
+              <span>{{ pack.size }} {{ pack.size_unit }}</span>
+              <span>{{ pack.mrp | currency:'INR':'symbol':'1.0-0':'en-IN' }}</span>
+              <span>{{ pack.cash_price | currency:'INR':'symbol':'1.0-0':'en-IN' }}</span>
+              <span>{{ pack.credit_price | currency:'INR':'symbol':'1.0-0':'en-IN' }}</span>
+              <span>{{ pack.allow_loose_sale ? 'Yes' : 'No' }}</span>
+            </div>
+          </div>
+        </div>
+        <ng-template #noPacks>
+          <p class="empty" style="font-size:13px;text-align:left;padding:6px 0;">No packs defined.</p>
+        </ng-template>
+
+        <div class="product-actions">
+          <button *ngIf="product.active" type="button" class="btn secondary-action"
+            (click)="editProduct(product)">Edit</button>
+          <button *ngIf="product.active" type="button" class="btn danger-button"
+            (click)="deactivateProduct(product.id)">Deactivate</button>
+        </div>
+      </div>
+
+    </div>
   </div>
-  <ng-template #noProducts><p class="empty">No matching products found.</p></ng-template>
+  <ng-template #noProducts>
+    <p class="empty">{{ catalogSearch ? 'No products match your search.' : 'No products yet.' }}</p>
+  </ng-template>
 </section>

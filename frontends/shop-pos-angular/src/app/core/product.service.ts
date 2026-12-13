@@ -41,7 +41,9 @@ export class ProductService {
     const updated = await firstValueFrom(
       this.api.patch<Product>(`${SHOP_API_BASE}/products/${id}`, this.helper.withTenant<ProductUpdate>({ ...input }))
     );
-    const existingPacks = this.product(id)?.packs ?? [];
+
+    // `updated.packs` now comes from the API (ProductOut includes packs).
+    const existingPacks: Pack[] = updated.packs ?? [];
     const prepared: Pack[] = [];
     for (let i = 0; i < packs.length; i++) {
       const prev = existingPacks[i];

@@ -12,6 +12,7 @@ export interface ProductCreate extends TenantIn {
   low_stock_level?: number;
   active?: boolean;
 }
+
 export interface ProductUpdate extends TenantIn {
   brand_id?: string | null;
   category_id?: string | null;
@@ -23,6 +24,7 @@ export interface ProductUpdate extends TenantIn {
   low_stock_level?: number | null;
   active?: boolean | null;
 }
+
 export interface Product extends RecordOut {
   brand_id: string | null;
   category_id: string | null;
@@ -33,6 +35,8 @@ export interface Product extends RecordOut {
   unit_type: string;
   low_stock_level: number;
   active: boolean;
-  packs?: Pack[];
+  /** Always populated by the backend (`GET /products` / `GET /products/{id}`). */
+  packs: Pack[];
+  /** Optional client-side stock map keyed by pack id (base units). */
   stockBase?: Record<string, number>;
 }
