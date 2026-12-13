@@ -1,9 +1,10 @@
 import { CommonModule, CurrencyPipe, DatePipe } from '@angular/common';
-import { Component, inject } from '@angular/core';
+import { Component, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { NoticeService } from '../core/notice.service';
 import { SeasonService } from '../core/season.service';
 import { Season } from '../models';
+
+type SeasonStatus = 'active' | 'past' | 'upcoming';
 
 @Component({
   selector: 'app-seasons-page',
@@ -12,76 +13,75 @@ import { Season } from '../models';
   templateUrl: './seasons.component.html',
   styleUrls: ['./seasons.component.scss'],
 })
-export class SeasonsPageComponent {
+export class SeasonsPageComponent implements OnInit {
   readonly seasonService = inject(SeasonService);
-  private readonly notice = inject(NoticeService);
 
-  showForm = false;
-  seasonName = '';
-  seasonStart = '';
-  seasonEnd = '';
-  seasonDiscount = 0;
-  seasonDiscountType: 'amount' | 'percent' = 'amount';
-  seasonInterest = 1;
-  seasonDue = '';
-  seasonGrace = 0;
-  seasonLateInterest = 1;
+  searchQuery = '';
   feedback = '';
+  loading = false;
 
-  openAddForm(): void {
-    this.resetSeasonForm();
-    this.showForm = true;
+  async ngOnInit(): Promise<void> {
+    await this.loadSeasons();
   }
 
-  closeForm(): void {
-    this.resetSeasonForm();
-    this.showForm = false;
-  }
-
-  resetSeasonForm(): void {
-    this.seasonName = '';
-    this.seasonStart = '';
-    this.seasonEnd = '';
-    this.seasonDiscount = 0;
-    this.seasonDiscountType = 'amount';
-    this.seasonInterest = 1;
-    this.seasonDue = '';
-    this.seasonGrace = 0;
-    this.seasonLateInterest = 1;
-    this.feedback = '';
-  }
-
-  async saveSeason(): Promise<void> {
+  async loadSeasons(): Promise<void> {
+    this.loading = true;
     this.feedback = '';
     try {
-      if (!this.seasonName.trim() || !this.seasonStart || !this.seasonEnd || this.seasonEnd < this.seasonStart) {
-        this.feedback = 'Enter a name and a valid season date range.';
-        return;
-      }
-      await this.seasonService.addSeason({
-        name: this.seasonName.trim(),
-        start_date: this.seasonStart,
-        end_date: this.seasonEnd,
-        default_cash_discount: this.seasonDiscount,
-        default_credit_interest_per_month: this.seasonInterest,
-        due_date: this.seasonDue || this.seasonEnd,
-        grace_days: this.seasonGrace,
-        late_interest_per_day: this.seasonLateInterest,
-      });
-      this.closeForm();
-      this.notice.show('Season saved.');
+      await this.seasonService.refreshSeasons();
     } catch (error) {
-      this.feedback = error instanceof Error ? error.message : 'Could not save season.';
+      console.error('[SeasonsPage] refreshSeasons failed:', error);
+      this.feedback =
+        error instanceof Error ? error.message : 'Could not load seasons.';
+    } finally {
+      this.loading = false;
     }
   }
 
-  async deactivateSeason(id: string): Promise<void> {
-    try {
-      await this.seasonService.deactivateSeason(id);
-      this.notice.show('Season updated.');
-    } catch (error) {
-      this.feedback = error instanceof Error ? error.message : 'Could not update season.';
-    }
+  /** Classify a season as active / past / upcoming based on today's date. */
+  getSeasonStatus(season: Season): SeasonStatus {
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const start = new Date(season.start_date);
+    const end = new Date(season.end_date);
+    end.setHours(23, 59, 59, 999);
+
+    if (end < today) return 'past';
+    if (start > today) return 'upcoming';
+    return 'active';
+  }
+
+  statusLabel(season: Season): string {
+    const s = this.getSeasonStatus(season);
+    return s === 'active' ? 'ACTIVE' : s === 'past' ? 'PAST' : 'UPCOMING';
+  }
+
+  statusRibbonClass(season: Season): string {
+    const s = this.getSeasonStatus(season);
+    return s === 'active' ? 'active-ribbon' : s === 'past' ? 'past-ribbon' : 'upcoming-ribbon';
+  }
+
+  filteredSeasons(): Season[] {
+    const q = this.searchQuery.trim().toLowerCase();
+    const list = this.seasonService.seasons();
+    if (!q) return list;
+
+    return list.filter(season => {
+      const haystack = [
+        season.name,
+        season.start_date,
+        season.end_date,
+        season.due_date ?? '',
+        String(season.default_cash_discount),
+        String(season.default_credit_interest_per_month),
+        String(season.grace_days),
+        String(season.late_interest_per_day),
+        this.getSeasonStatus(season),
+      ]
+        .join(' ')
+        .toLowerCase();
+      return haystack.includes(q);
+    });
   }
 
   trackById(_: number, season: Season): string { return season.id; }
