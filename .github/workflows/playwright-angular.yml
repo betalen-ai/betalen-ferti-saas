@@ -1,0 +1,153 @@
+name: Playwright — Angular Shop
+
+on:
+  push:
+    branches: [main, dev]
+    paths:
+      - 'frontends/shop-pos-angular/**'
+      - 'services/api-gateway/**'
+      - 'services/beta_organization/**'
+      - 'services/beta_inventory/**'
+      - '.github/workflows/playwright-angular.yml'
+  pull_request:
+    branches: [main, dev]
+    paths:
+      - 'frontends/shop-pos-angular/**'
+
+jobs:
+  e2e:
+    timeout-minutes: 60
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      # ----------------------------------------------------------------------
+      # 1. Bring up backend + DB + angular via docker compose
+      # ----------------------------------------------------------------------
+      - name: Prepare env file
+        run: |
+          cat > .env <<'EOF'
+          POSTGRES_USER=betalen
+          POSTGRES_PASSWORD=betalen_dev_pw
+          POSTGRES_DB=betalen_db
+          DATABASE_URL=postgresql+asyncpg://betalen:betalen_dev_pw@postgres:5432/betalen_db
+          REDIS_URL=redis://redis:6379/0
+          JWT_SECRET=ci_test_secret_change_me
+          EOF
+
+      - name: Start backend + shop-pos-angular containers
+        run: |
+          docker compose up -d --build postgres redis api-gateway beta_organization beta_inventory shop-pos-angular
+
+      - name: Wait for Angular on :4200
+        run: |
+          for i in {1..45}; do
+            if curl -s -o /dev/null -w "%{http_code}" http://localhost:4200 | grep -q "200"; then
+              echo "Angular is up"; break
+            fi
+            sleep 2
+          done
+
+      - name: Wait for API gateway on :8000
+        run: |
+          for i in {1..45}; do
+            if curl -s -o /dev/null -w "%{http_code}" http://localhost:8000/health | grep -q "200"; then
+              echo "API gateway is up"; break
+            fi
+            sleep 2
+          done
+
+      # ----------------------------------------------------------------------
+      # 2. Seed test tenant + owner user (adjust command to your seed script)
+      # ----------------------------------------------------------------------
+      - name: Seed E2E test data
+        run: |
+          docker compose exec -T beta_organization alembic upgrade head || true
+          docker compose exec -T beta_organization python -m app.scripts.seed_e2e || true
+        env:
+          E2E_OWNER_EMAIL: ${{ secrets.E2E_OWNER_EMAIL }}
+          E2E_OWNER_PASSWORD: ${{ secrets.E2E_OWNER_PASSWORD }}
+          E2E_TENANT_SLUG: ${{ secrets.E2E_TENANT_SLUG }}
+
+      # ----------------------------------------------------------------------
+      # 3. Install + run Playwright on the runner, against localhost:4200
+      # ----------------------------------------------------------------------
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+          cache-dependency-path: frontends/shop-pos-angular/package-lock.json
+
+      - name: Install frontend deps
+        working-directory: frontends/shop-pos-angular
+        run: npm ci
+
+      - name: Cache Playwright browsers
+        uses: actions/cache@v4
+        id: pw-cache
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-pw-angular-${{ hashFiles('frontends/shop-pos-angular/package-lock.json') }}
+          restore-keys: |
+            ${{ runner.os }}-pw-angular-
+
+      - name: Install Playwright browsers
+        if: steps.pw-cache.outputs.cache-hit != 'true'
+        working-directory: frontends/shop-pos-angular
+        run: npx playwright install --with-deps chromium
+
+      - name: Write .env.e2e
+        working-directory: frontends/shop-pos-angular
+        run: |
+          cat > .env.e2e <<EOF
+          E2E_BASE_URL=http://localhost:4200
+          E2E_API_URL=http://localhost:8000/api/v1
+          E2E_OWNER_EMAIL=${{ secrets.E2E_OWNER_EMAIL }}
+          E2E_OWNER_PASSWORD=${{ secrets.E2E_OWNER_PASSWORD }}
+          E2E_TENANT_SLUG=${{ secrets.E2E_TENANT_SLUG }}
+          EOF
+
+      - name: Run Playwright tests
+        working-directory: frontends/shop-pos-angular
+        env:
+          E2E_BASE_URL: http://localhost:4200
+          E2E_API_URL: http://localhost:8000/api/v1
+          E2E_OWNER_EMAIL: ${{ secrets.E2E_OWNER_EMAIL }}
+          E2E_OWNER_PASSWORD: ${{ secrets.E2E_OWNER_PASSWORD }}
+          E2E_TENANT_SLUG: ${{ secrets.E2E_TENANT_SLUG }}
+        run: npx playwright test
+
+      # ----------------------------------------------------------------------
+      # 4. Always upload artifacts, and dump container logs on failure
+      # ----------------------------------------------------------------------
+      - name: Upload report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report-angular
+          path: frontends/shop-pos-angular/playwright-report/
+          retention-days: 30
+
+      - name: Upload traces and screenshots
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-artifacts-angular
+          path: frontends/shop-pos-angular/test-results/
+          retention-days: 7
+
+      - name: Dump docker compose logs on failure
+        if: failure()
+        run: docker compose logs --tail 200 > docker-compose-logs.txt
+
+      - name: Upload docker logs on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: docker-logs-angular
+          path: docker-compose-logs.txt
+
+      - name: Tear down stack
+        if: always()
+        run: docker compose down -v
