@@ -1,0 +1,73 @@
+name: Playwright — React Admin
+
+on:
+  push:
+    branches: [main, dev]
+    paths:
+      - 'frontends/backoffice-react/**'
+      - '.github/workflows/playwright-react.yml'
+  pull_request:
+    branches: [main, dev]
+    paths:
+      - 'frontends/backoffice-react/**'
+
+jobs:
+  e2e:
+    timeout-minutes: 60
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontends/backoffice-react
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+          cache: npm
+          cache-dependency-path: frontends/backoffice-react/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Cache Playwright browsers
+        uses: actions/cache@v4
+        id: pw-cache
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-pw-react-${{ hashFiles('frontends/backoffice-react/package-lock.json') }}
+          restore-keys: |
+            ${{ runner.os }}-pw-react-
+
+      - name: Install Playwright browsers
+        if: steps.pw-cache.outputs.cache-hit != 'true'
+        run: npx playwright install --with-deps chromium firefox
+
+      - name: Write .env.e2e
+        run: |
+          cat > .env.e2e <<EOF
+          E2E_BASE_URL=${{ secrets.E2E_BASE_URL }}
+          E2E_API_URL=${{ secrets.E2E_API_URL }}
+          E2E_ADMIN_EMAIL=${{ secrets.E2E_ADMIN_EMAIL }}
+          E2E_ADMIN_PASSWORD=${{ secrets.E2E_ADMIN_PASSWORD }}
+          EOF
+
+      - name: Run Playwright tests
+        run: npx playwright test
+
+      - name: Upload report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report-react
+          path: frontends/backoffice-react/playwright-report/
+          retention-days: 30
+
+      - name: Upload traces and screenshots
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-artifacts-react
+          path: frontends/backoffice-react/test-results/
+          retention-days: 7
