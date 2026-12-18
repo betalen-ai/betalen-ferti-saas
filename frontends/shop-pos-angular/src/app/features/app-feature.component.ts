@@ -12,6 +12,7 @@ import { ProductsPageComponent } from './products.component';
 import { SeasonsPageComponent } from './seasons.component';
 import { SettingsPageComponent } from './settings.component';
 import { StockPageComponent } from './stock.component';
+import { CategoriesPageComponent } from './categories.component';
 
 @Component({
   selector: 'app-feature',
@@ -21,6 +22,7 @@ import { StockPageComponent } from './stock.component';
     DashboardPageComponent,
     PosPageComponent,
     BrandsPageComponent,
+    CategoriesPageComponent,
     ProductsPageComponent,
     StockPageComponent,
     FarmersPageComponent,

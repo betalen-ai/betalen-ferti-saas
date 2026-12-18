@@ -1,8 +1,6 @@
 name: CI
 
 on:
-  push:
-    branches: [main, develop]
   pull_request:
     branches: [main, develop]
 
@@ -70,7 +68,7 @@ jobs:
           context: ${{ matrix.context }}
           push: false
           cache-from: type=gha,scope=${{ matrix.name }}
-          cache-to: type=gha,mode=max,scope=${{ matrix.name }}
+          cache-to: type=gha,scope=${{ matrix.name }}
 
   compose-validate:
     name: Validate compose files

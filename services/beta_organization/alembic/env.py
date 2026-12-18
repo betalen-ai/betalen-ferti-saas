@@ -11,11 +11,21 @@ import app.models  # noqa: F401
 
 config = context.config
 config.set_main_option("sqlalchemy.url", settings.DATABASE_URL)
+
 if config.config_file_name is not None:
     fileConfig(config.config_file_name)
 
 target_metadata = Base.metadata
 
+# --- Filter to only look at the 'ferti' schema ---
+def include_name(name, type_, parent_names):
+    if type_ == "schema":
+        # Only look at ferti and public
+        return name in ["ferti", "public"]
+    elif type_ == "table":
+        # Only look at tables inside the ferti schema
+        return parent_names.get("schema_name") == "ferti"
+    return True
 
 def run_migrations_offline() -> None:
     context.configure(
@@ -23,7 +33,9 @@ def run_migrations_offline() -> None:
         target_metadata=target_metadata,
         literal_binds=True,
         include_schemas=True,
-        version_table_schema="public",
+        include_name=include_name,
+        version_table_schema="public",     # <--- BACK TO PUBLIC
+        version_table="alembic_version",   
     )
     with context.begin_transaction():
         context.run_migrations()
@@ -34,7 +46,9 @@ def do_run_migrations(connection) -> None:
         connection=connection,
         target_metadata=target_metadata,
         include_schemas=True,
-        version_table_schema="public",
+        include_name=include_name,
+        version_table_schema="public",     # <--- BACK TO PUBLIC
+        version_table="alembic_version",   
         compare_type=True,
     )
     with context.begin_transaction():

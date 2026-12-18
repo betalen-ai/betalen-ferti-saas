@@ -30,6 +30,7 @@ SERVICES = {
     "brands": ORG_URL,
     "categories": ORG_URL,
     "products": ORG_URL,
+    "master-products": ORG_URL,
     "packs": ORG_URL,
     "farmers": ORG_URL,
     "seasons": ORG_URL,

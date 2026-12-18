@@ -1,11 +1,20 @@
 import { CommonModule, CurrencyPipe, DecimalPipe } from '@angular/common';
-import { Component, inject } from '@angular/core';
+import { Component, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { Router, RouterModule } from '@angular/router';
 import { BrandService } from '../core/brand.service';
 import { CategoryService } from '../core/category.service';
+import { MasterProductService } from '../core/master-product.service';
 import { NoticeService } from '../core/notice.service';
 import { ProductService } from '../core/product.service';
-import { Pack, PackUnit, Product, ProductCreate, ProductPackInput, ProductType } from '../models';
+import {
+  Pack,
+  PackUnit,
+  Product,
+  ProductCreate,
+  ProductPackInput,
+  ProductType,
+} from '../models';
 
 interface DraftPack {
   label: string;
@@ -20,16 +29,22 @@ interface DraftPack {
 @Component({
   selector: 'app-products-page',
   standalone: true,
-  imports: [CommonModule, FormsModule, CurrencyPipe, DecimalPipe],
+  imports: [CommonModule, FormsModule, CurrencyPipe, DecimalPipe, RouterModule],
   templateUrl: './products.component.html',
   styleUrls: ['./products.component.scss'],
 })
-export class ProductsPageComponent {
+export class ProductsPageComponent implements OnInit {
   readonly productService = inject(ProductService);
   readonly brandService = inject(BrandService);
   readonly categoryService = inject(CategoryService);
+  readonly masterProductService = inject(MasterProductService);
   private readonly notice = inject(NoticeService);
+  private readonly router = inject(Router);
 
+  activeView: 'grid' | 'product' = 'grid';
+
+  // ---- Product form state ----
+  masterProductId = '';
   productName = '';
   editingProductId = '';
   productBrand = '';
@@ -41,29 +56,60 @@ export class ProductsPageComponent {
   productLowStock = 100;
   draftPacks: DraftPack[] = [this.newPack()];
 
-  categoryName = '';
-  editingCategoryId = '';
-  categoryType: ProductType = 'Solid';
-  categoryGst = 5;
-
+  // ---- Catalog search (single global search) ----
   catalogSearch = '';
-  catalogCategory = '';
-  catalogBrand = '';
-  catalogStatus: 'all' | 'active' | 'inactive' = 'all';
-  lowStockOnly = false;
   feedback = '';
+
+  referenceLoading = false;
+
+  // ---------------------------------------------------------------------------
+  // Lifecycle
+  // ---------------------------------------------------------------------------
+
+  async ngOnInit(): Promise<void> {
+    await this.loadReferenceData();
+  }
+
+  async loadReferenceData(): Promise<void> {
+    this.referenceLoading = true;
+    try {
+      await Promise.all([
+        this.brandService.refreshBrands(),
+        this.categoryService.refreshCategories(),
+        this.masterProductService.refreshMasterProducts(),
+        this.productService.refreshProducts(),
+      ]);
+    } catch (error) {
+      console.error('[ProductsPage] loadReferenceData failed:', error);
+      this.feedback =
+        error instanceof Error ? error.message : 'Could not load reference data.';
+    } finally {
+      this.referenceLoading = false;
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Derived lists
+  // ---------------------------------------------------------------------------
 
   get baseUnit(): 'kg' | 'L' | 'piece' {
     return this.productType === 'Liquid' ? 'L' : this.productType === 'Item' ? 'piece' : 'kg';
   }
 
-  activeBrands() { return this.brandService.brands().filter(b => b.active); }
-  activeCategories() { return this.categoryService.categories().filter(c => c.active); }
+  activeBrands() {
+    return this.brandService.brands().filter(b => b.active);
+  }
+
+  activeCategories() {
+    return this.categoryService.categories().filter(c => c.active);
+  }
 
   allowedUnits(): PackUnit[] {
-    return this.productType === 'Liquid' ? ['ml', 'L']
-      : this.productType === 'Item' ? ['piece', 'set']
-      : ['g', 'kg', 'bag'];
+    return this.productType === 'Liquid'
+      ? ['ml', 'L']
+      : this.productType === 'Item'
+        ? ['piece', 'set']
+        : ['g', 'kg', 'bag'];
   }
 
   baseUnitOf(product: Product): string {
@@ -72,8 +118,50 @@ export class ProductsPageComponent {
     return 'kg';
   }
 
-  packLabel(pack: Pack): string { return `${pack.size} ${pack.size_unit}`; }
-  packSummary(product: Product): string { return (product.packs ?? []).map(p => this.packLabel(p)).join(', '); }
+  packLabel(pack: Pack): string {
+    return `${pack.size} ${pack.size_unit}`;
+  }
+
+  packSummary(product: Product): string {
+    return product.packs.map(p => this.packLabel(p)).join(', ');
+  }
+
+  masterProductLabel(mp: { name: string; local_names: string }): string {
+    return mp.local_names ? `${mp.name} — ${mp.local_names}` : mp.name;
+  }
+
+  // ---------------------------------------------------------------------------
+  // View navigation
+  // ---------------------------------------------------------------------------
+
+  openAddProduct(): void {
+    this.resetProductForm();
+    this.activeView = 'product';
+  }
+
+  closeForm(): void {
+    this.resetProductForm();
+    this.feedback = '';
+    this.activeView = 'grid';
+  }
+
+  // ---------------------------------------------------------------------------
+  // Master product picker
+  // ---------------------------------------------------------------------------
+
+  onMasterProductPicked(id: string): void {
+    this.masterProductId = id;
+    if (!id) return;
+    const mp = this.masterProductService.findById(id);
+    if (!mp) return;
+    this.productName = mp.name;
+    this.productGrade = mp.grade ?? '';
+    this.productHsn = mp.hsn ?? '';
+  }
+
+  // ---------------------------------------------------------------------------
+  // Product form
+  // ---------------------------------------------------------------------------
 
   syncProductType(): void {
     const category = this.categoryService.categories().find(c => c.id === this.productCategory);
@@ -81,8 +169,13 @@ export class ProductsPageComponent {
     this.draftPacks = this.draftPacks.map(pack => ({ ...pack, unit: this.allowedUnits()[0] }));
   }
 
-  addDraftPack(): void { this.draftPacks.push(this.newPack()); }
-  removeDraftPack(index: number): void { this.draftPacks.splice(index, 1); }
+  addDraftPack(): void {
+    this.draftPacks.push(this.newPack());
+  }
+
+  removeDraftPack(index: number): void {
+    this.draftPacks.splice(index, 1);
+  }
 
   async saveProduct(): Promise<void> {
     this.feedback = '';
@@ -107,11 +200,12 @@ export class ProductsPageComponent {
       };
       if (this.editingProductId) {
         await this.productService.updateProduct(this.editingProductId, input, packInputs);
+        this.notice.show('Product updated.');
       } else {
         await this.productService.addProduct(input, packInputs);
+        this.notice.show('Product saved with its pack sizes.');
       }
-      this.resetProductForm();
-      this.notice.show('Product saved with its pack sizes.');
+      this.closeForm();
     } catch (error) {
       this.feedback = error instanceof Error ? error.message : 'Could not save product.';
     }
@@ -127,21 +221,31 @@ export class ProductsPageComponent {
     this.productHsn = product.hsn ?? '';
     this.productGst = product.gst_rate;
     this.productLowStock = product.low_stock_level;
-    this.draftPacks = (product.packs ?? []).length
-      ? (product.packs ?? []).map(p => ({
-          label: this.packLabel(p),
-          size: p.size,
-          unit: p.size_unit as PackUnit,
-          mrp: p.mrp,
-          cashPrice: p.cash_price,
-          creditPrice: p.credit_price,
-          looseAllowed: p.allow_loose_sale,
-        }))
+
+    const match = this.masterProductService.masterProducts().find(mp =>
+      mp.name === product.name &&
+      (mp.grade ?? '') === (product.grade ?? '') &&
+      (mp.hsn ?? '') === (product.hsn ?? '')
+    );
+    this.masterProductId = match?.id ?? '';
+
+    this.draftPacks = product.packs.length
+      ? product.packs.map(p => ({
+        label: this.packLabel(p),
+        size: p.size,
+        unit: p.size_unit as PackUnit,
+        mrp: p.mrp,
+        cashPrice: p.cash_price,
+        creditPrice: p.credit_price,
+        looseAllowed: p.allow_loose_sale,
+      }))
       : [this.newPack()];
-    document.querySelector('.form-panel')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    this.feedback = '';
+    this.activeView = 'product';
   }
 
   resetProductForm(): void {
+    this.masterProductId = '';
     this.editingProductId = '';
     this.productName = '';
     this.productBrand = '';
@@ -161,79 +265,54 @@ export class ProductsPageComponent {
         await this.productService.deactivateProduct(id);
         this.notice.show('Product deactivated.');
       } catch (error) {
-        this.feedback = error instanceof Error ? error.message : 'Could not deactivate product.';
+        this.feedback =
+          error instanceof Error ? error.message : 'Could not deactivate product.';
       }
     }
   }
 
-  async saveCategory(): Promise<void> {
-    this.feedback = '';
-    try {
-      if (!this.categoryName.trim()) {
-        this.feedback = 'Enter a category name.';
-        return;
-      }
-      if (this.editingCategoryId) {
-        const current = this.categoryService.categories().find(c => c.id === this.editingCategoryId);
-        if (current && current.product_type !== this.categoryType &&
-            this.productService.products().some(p => p.active && p.category_id === current.id)) {
-          this.feedback = 'Category type cannot change while active products use this category.';
-          return;
-        }
-        await this.categoryService.updateCategory(this.editingCategoryId, this.categoryName, this.categoryType, this.categoryGst);
-      } else {
-        await this.categoryService.addCategory(this.categoryName, this.categoryType, this.categoryGst);
-      }
-      this.resetCategoryForm();
-      this.notice.show('Category saved.');
-    } catch (error) {
-      this.feedback = error instanceof Error ? error.message : 'Could not save category.';
-    }
+  // ---------------------------------------------------------------------------
+  // Catalog — single global search
+  // ---------------------------------------------------------------------------
+
+  filteredProducts(): Product[] {
+    const q = this.catalogSearch.trim().toLowerCase();
+    const list = this.productService.products();
+    if (!q) return list;
+
+    return list.filter(product => {
+      const haystack = [
+        product.name,
+        product.grade ?? '',
+        product.hsn ?? '',
+        product.unit_type,
+        this.brandService.brandName(product.brand_id ?? ''),
+        this.categoryService.categoryName(product.category_id ?? ''),
+        ...product.packs.map(p => `${p.size} ${p.size_unit}`),
+      ]
+        .join(' ')
+        .toLowerCase();
+      return haystack.includes(q);
+    });
   }
 
-  editCategory(id: string): void {
-    const category = this.categoryService.categories().find(c => c.id === id);
-    if (!category) return;
-    this.editingCategoryId = id;
-    this.categoryName = category.name;
-    this.categoryType = (category.product_type as ProductType) || 'Solid';
+  trackById(_: number, item: { id: string }): string {
+    return item.id;
   }
 
-  resetCategoryForm(): void {
-    this.editingCategoryId = '';
-    this.categoryName = '';
-    this.categoryType = 'Solid';
-    this.categoryGst = 5;
+  trackPackById(_: number, pack: Pack): string {
+    return pack.id;
   }
 
-  async deactivateCategory(id: string): Promise<void> {
-    if (this.productService.products().some(p => p.active && p.category_id === id)) {
-      this.feedback = 'A category with active products cannot be deactivated.';
-      return;
-    }
-    if (confirm('Deactivate this category?')) {
-      try {
-        await this.categoryService.deactivateCategory(id);
-        this.notice.show('Category deactivated.');
-      } catch (error) {
-        this.feedback = error instanceof Error ? error.message : 'Could not deactivate category.';
-      }
-    }
-  }
-
-  filteredProducts() {
-    const query = this.catalogSearch.trim().toLowerCase();
-    return this.productService.products().filter(product =>
-      (!query || `${product.name} ${product.grade ?? ''}`.toLowerCase().includes(query))
-      && (!this.catalogCategory || product.category_id === this.catalogCategory)
-      && (!this.catalogBrand || product.brand_id === this.catalogBrand)
-      && (this.catalogStatus === 'all' || (this.catalogStatus === 'active' ? product.active : !product.active))
-      && (!this.lowStockOnly || this.productService.totalStock(product) <= product.low_stock_level)
-    );
-  }
-
-  trackById(_: number, item: { id: string }): string { return item.id; }
   private newPack(): DraftPack {
-    return { label: '', size: 1, unit: this.allowedUnits()[0], mrp: 0, cashPrice: 0, creditPrice: 0, looseAllowed: false };
+    return {
+      label: '',
+      size: 1,
+      unit: this.allowedUnits()[0],
+      mrp: 0,
+      cashPrice: 0,
+      creditPrice: 0,
+      looseAllowed: false,
+    };
   }
 }
