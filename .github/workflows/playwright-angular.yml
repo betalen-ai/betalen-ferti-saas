@@ -4,6 +4,7 @@ on:
   push:
     branches: [main, dev]
     paths:
+      - 'docker-compose.yml'
       - 'frontends/shop-pos-angular/**'
       - 'services/api-gateway/**'
       - 'services/beta_organization/**'
@@ -12,6 +13,7 @@ on:
   pull_request:
     branches: [main, dev]
     paths:
+      - 'docker-compose.yml'
       - 'frontends/shop-pos-angular/**'
 
 jobs:
