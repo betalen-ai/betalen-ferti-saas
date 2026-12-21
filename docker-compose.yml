@@ -116,6 +116,8 @@ services:
     build: ./frontends/shop-pos-angular
     ports:
       - "4200:80"
+    environment:
+      PORT: "80"
     depends_on:
       - api-gateway
     networks:
