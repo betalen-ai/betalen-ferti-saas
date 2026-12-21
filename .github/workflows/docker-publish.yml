@@ -27,7 +27,6 @@ jobs:
           - { name: beta_inventory,    context: services/beta_inventory }
           - { name: beta_reports,      context: services/beta_reports }
           - { name: shop-pos-angular,  context: frontends/shop-pos-angular }
-          - { name: backoffice-react,  context: frontends/backoffice-react }
     steps:
       - uses: actions/checkout@v4
 
