@@ -17,15 +17,18 @@ if config.config_file_name is not None:
 
 target_metadata = Base.metadata
 
-# --- Filter to only look at the 'ferti' schema ---
+TARGET_SCHEMA = "ferti"
+VERSION_SCHEMA = "public"
+VERSION_TABLE = "alembic_version_beta_organization"
+
+
 def include_name(name, type_, parent_names):
     if type_ == "schema":
-        # Only look at ferti and public
-        return name in ["ferti", "public"]
+        return name in [TARGET_SCHEMA, VERSION_SCHEMA]
     elif type_ == "table":
-        # Only look at tables inside the ferti schema
-        return parent_names.get("schema_name") == "ferti"
+        return parent_names.get("schema_name") == TARGET_SCHEMA
     return True
+
 
 def run_migrations_offline() -> None:
     context.configure(
@@ -34,8 +37,9 @@ def run_migrations_offline() -> None:
         literal_binds=True,
         include_schemas=True,
         include_name=include_name,
-        version_table_schema="public",     # <--- BACK TO PUBLIC
-        version_table="alembic_version",   
+        version_table_schema=VERSION_SCHEMA,
+        version_table=VERSION_TABLE,
+        schema_translate_map={None: TARGET_SCHEMA},
     )
     with context.begin_transaction():
         context.run_migrations()
@@ -47,8 +51,9 @@ def do_run_migrations(connection) -> None:
         target_metadata=target_metadata,
         include_schemas=True,
         include_name=include_name,
-        version_table_schema="public",     # <--- BACK TO PUBLIC
-        version_table="alembic_version",   
+        version_table_schema=VERSION_SCHEMA,
+        version_table=VERSION_TABLE,
+        schema_translate_map={None: TARGET_SCHEMA},
         compare_type=True,
     )
     with context.begin_transaction():

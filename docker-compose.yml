@@ -1,133 +1,81 @@
-networks:
-  betalen-net:
-    driver: bridge
+name: Publish images
 
-volumes:
-  pg_data: {}
-  redis_data: {}
+on:
+  push:
+    branches: [ main ]
+    tags: [ "v*.*.*" ]
+  workflow_dispatch:
 
-services:
-  postgres:
-    image: postgres:16-alpine
-    container_name: betalen-postgres
-    environment:
-      POSTGRES_USER: ${POSTGRES_USER:-betalen}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-betalen_dev_pw}
-      POSTGRES_DB: ${POSTGRES_DB:-betalen_db}
-    ports:
-      - "5432:5432"
-    volumes:
-      - pg_data:/var/lib/postgresql/data
-      - ./postgres/init:/docker-entrypoint-initdb.d
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U betalen -d betalen_db"]
-      interval: 5s
-      timeout: 5s
-      retries: 10
-    networks:
-      - betalen-net
+permissions:
+  contents: read
+  packages: write
 
-  redis:
-    image: redis:7-alpine
-    ports:
-      - "6379:6379"
-    volumes:
-      - redis_data:/data
-    networks:
-      - betalen-net
+env:
+  REGISTRY: ghcr.io
 
-  api-gateway:
-    build: ./services/api-gateway
-    env_file: .env
-    ports:
-      - "8000:8000"
-    depends_on:
-      postgres:
-        condition: service_healthy
-    networks:
-      - betalen-net
+jobs:
+  publish:
+    name: Publish ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: api-gateway, context: services/api-gateway }
+          - { name: beta_organization, context: services/beta_organization }
+          - { name: beta_billing, context: services/beta_billing }
+          - { name: beta_inventory, context: services/beta_inventory }
+          - { name: beta_reports, context: services/beta_reports }
+          - { name: shop-pos-angular, context: frontends/shop-pos-angular }
+    steps:
+      - uses: actions/checkout@v4
 
-  beta_organization:
-    build: ./services/beta_organization
-    env_file: .env
-    ports:
-      - "8001:8001"
-    depends_on:
-      postgres:
-        condition: service_healthy
-    networks:
-      - betalen-net
+      - uses: docker/setup-buildx-action@v3
 
-  beta_billing:
-    build: ./services/beta_billing
-    env_file: .env
-    ports:
-      - "8002:8002"
-    depends_on:
-      postgres:
-        condition: service_healthy
-    networks:
-      - betalen-net
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
 
-  beta_inventory:
-    build: ./services/beta_inventory
-    env_file: .env
-    ports:
-      - "8003:8003"
-    depends_on:
-      postgres:
-        condition: service_healthy
-    networks:
-      - betalen-net
+      - name: Image metadata
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.REGISTRY }}/${{ github.repository }}/${{ matrix.name }}
+          tags: |
+            type=raw,value=latest,enable={{is_default_branch}}
+            type=sha
+            type=semver,pattern={{version}}
 
-  beta_reports:
-    build: ./services/beta_reports
-    env_file: .env
-    ports:
-      - "8004:8004"
-    depends_on:
-      postgres:
-        condition: service_healthy
-    networks:
-      - betalen-net
+      - name: Build and push
+        uses: docker/build-push-action@v6
+        with:
+          context: ${{ matrix.context }}
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha,scope=${{ matrix.name }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.name }}
 
-  beta_email:
-    build: ./services/beta_email
-    env_file: .env
-    expose:
-      - "8005"
-    depends_on:
-      postgres:
-        condition: service_healthy
-      mailpit:
-        condition: service_started
-    networks:
-      - betalen-net
-
-  mailpit:
-    image: axllent/mailpit:latest
-    ports:
-      - "8025:8025"
-      - "1025:1025"
-    networks:
-      - betalen-net
-
-  shop-pos-angular:
-    build: ./frontends/shop-pos-angular
-    ports:
-      - "4200:80"
-    environment:
-      PORT: "80"
-    depends_on:
-      - api-gateway
-    networks:
-      - betalen-net
-
-  backoffice-react:
-    build: ./frontends/backoffice-react
-    ports:
-      - "3000:80"
-    depends_on:
-      - api-gateway
-    networks:
-      - betalen-net
+  deploy:
+    name: Deploy to Render
+    runs-on: ubuntu-latest
+    needs: [ publish ]
+    if: github.ref == 'refs/heads/main'
+    steps:
+      - name: Trigger Render deploys
+        run: |
+          set -e
+          for hook in \
+            "${{ secrets.RENDER_DEPLOY_HOOK_API_GATEWAY }}" \
+            "${{ secrets.RENDER_DEPLOY_HOOK_BETA_ORGANIZATION }}" \
+            "${{ secrets.RENDER_DEPLOY_HOOK_BETA_BILLING }}" \
+            "${{ secrets.RENDER_DEPLOY_HOOK_BETA_INVENTORY }}" \
+            "${{ secrets.RENDER_DEPLOY_HOOK_BETA_REPORTS }}" \
+            "${{ secrets.RENDER_DEPLOY_HOOK_SHOP_POS_ANGULAR }}"; do
+            echo "Triggering $hook"
+            curl -fsS -X POST "$hook"
+            echo
+          done
