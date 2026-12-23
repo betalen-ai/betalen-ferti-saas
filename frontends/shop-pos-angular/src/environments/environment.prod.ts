@@ -1,5 +1,5 @@
 export const environment = {
   production: true,
-  apiBaseUrl: 'http://localhost:8000/api/v1',
+  apiBaseUrl: 'https://api-gateway-1774.onrender.com/api/v1',
   googleClientId: '',
 };
