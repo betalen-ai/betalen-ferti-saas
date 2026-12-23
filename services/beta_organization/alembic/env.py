@@ -48,6 +48,9 @@ def do_run_migrations(connection) -> None:
     for schema in TARGET_SCHEMAS:
         connection.execute(text(f"CREATE SCHEMA IF NOT EXISTS {schema}"))
 
+    # Make uuid_generate_v4() available on fresh DBs (Neon has no uuid-ossp by default)
+    connection.execute(text('CREATE EXTENSION IF NOT EXISTS "uuid-ossp"'))
+
     context.configure(
         connection=connection,
         target_metadata=target_metadata,
@@ -66,13 +69,11 @@ def _build_url_and_connect_args(raw_url: str):
     url = raw_url
     connect_args = {}
 
-    # Neon / cloud DBs usually have ?sslmode=require — asyncpg rejects this kwarg.
     if "sslmode=" in url:
         base, _, query = url.partition("?")
         kept = []
         for pair in query.split("&"):
             if pair.startswith("sslmode="):
-                # sslmode=require / verify-full etc → asyncpg ssl=True (verify-full)
                 connect_args["ssl"] = True
                 continue
             if pair:
