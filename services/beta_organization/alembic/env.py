@@ -3,7 +3,7 @@ from logging.config import fileConfig
 
 from alembic import context
 from sqlalchemy import pool, text
-from sqlalchemy.ext.asyncio import async_engine_from_config
+from sqlalchemy.ext.asyncio import create_async_engine
 
 from app.config import settings
 from app.models.base import Base
@@ -61,15 +61,37 @@ def do_run_migrations(connection) -> None:
         context.run_migrations()
 
 
+def _build_url_and_connect_args(raw_url: str):
+    """Strip libpq-only params asyncpg rejects (like sslmode); translate SSL to connect_args."""
+    url = raw_url
+    connect_args = {}
+
+    # Neon / cloud DBs usually have ?sslmode=require — asyncpg rejects this kwarg.
+    if "sslmode=" in url:
+        base, _, query = url.partition("?")
+        kept = []
+        for pair in query.split("&"):
+            if pair.startswith("sslmode="):
+                # sslmode=require / verify-full etc → asyncpg ssl=True (verify-full)
+                connect_args["ssl"] = True
+                continue
+            if pair:
+                kept.append(pair)
+        url = base + (("?" + "&".join(kept)) if kept else "")
+
+    return url, connect_args
+
+
 async def run_async_migrations() -> None:
-    connectable = async_engine_from_config(
-        config.get_section(config.config_ini_section, {}),
-        prefix="sqlalchemy.",
+    url, connect_args = _build_url_and_connect_args(settings.DATABASE_URL)
+    connectable = create_async_engine(
+        url,
         poolclass=pool.NullPool,
+        connect_args=connect_args,
     )
     async with connectable.connect() as connection:
         await connection.run_sync(do_run_migrations)
-        await connection.commit()  # <-- commit the transaction
+        await connection.commit()
     await connectable.dispose()
 
 
