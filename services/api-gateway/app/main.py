@@ -8,7 +8,7 @@ app = FastAPI(title="api-gateway", version="0.1.0")
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:4200", "http://127.0.0.1:4200", "http://localhost:3000"],
+    allow_origins=settings.CORS_ORIGINS,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -25,7 +25,6 @@ SERVICES = {
     "org_users": ORG_URL,
     "roles": ORG_URL,
     "subscriptions": ORG_URL,
-
     # Shop / ferti routes -> beta_organization:8001
     "brands": ORG_URL,
     "categories": ORG_URL,
@@ -42,7 +41,6 @@ SERVICES = {
     "stock-lots": ORG_URL,
     "stock-movements": ORG_URL,
     "settings": ORG_URL,
-
     # Other microservices
     "invoices": BILLING_URL,
     "credit_ledger": BILLING_URL,
@@ -51,23 +49,40 @@ SERVICES = {
 }
 
 HOP_BY_HOP_HEADERS = {
-    "connection", "keep-alive", "proxy-authenticate", "proxy-authorization",
-    "te", "trailers", "transfer-encoding", "upgrade", "host", "content-length",
+    "connection",
+    "keep-alive",
+    "proxy-authenticate",
+    "proxy-authorization",
+    "te",
+    "trailers",
+    "transfer-encoding",
+    "upgrade",
+    "host",
+    "content-length",
 }
 
 
-@app.api_route("/api/v1/{service}", methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"])
-@app.api_route("/api/v1/{service}/{path:path}", methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"])
+@app.api_route(
+    "/api/v1/{service}", methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]
+)
+@app.api_route(
+    "/api/v1/{service}/{path:path}",
+    methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+)
 async def reverse_proxy(service: str, request: Request, path: str = ""):
     if service not in SERVICES:
         raise HTTPException(status_code=404, detail=f"Unknown service route: {service}")
 
     target_base_url = SERVICES[service].rstrip("/")
     clean_path = path.strip("/")
-    service_path = f"/api/v1/{service}/{clean_path}" if clean_path else f"/api/v1/{service}"
+    service_path = (
+        f"/api/v1/{service}/{clean_path}" if clean_path else f"/api/v1/{service}"
+    )
     url = f"{target_base_url}{service_path}"
 
-    headers = {k: v for k, v in request.headers.items() if k.lower() not in HOP_BY_HOP_HEADERS}
+    headers = {
+        k: v for k, v in request.headers.items() if k.lower() not in HOP_BY_HOP_HEADERS
+    }
 
     try:
         async with httpx.AsyncClient(timeout=30.0) as client:
@@ -79,9 +94,13 @@ async def reverse_proxy(service: str, request: Request, path: str = ""):
                 content=await request.body(),
             )
     except httpx.HTTPError:
-        raise HTTPException(status_code=502, detail=f"Service {service} is unavailable.")
+        raise HTTPException(
+            status_code=502, detail=f"Service {service} is unavailable."
+        )
 
-    response_headers = {k: v for k, v in upstream.headers.items() if k.lower() not in HOP_BY_HOP_HEADERS}
+    response_headers = {
+        k: v for k, v in upstream.headers.items() if k.lower() not in HOP_BY_HOP_HEADERS
+    }
     return Response(
         content=upstream.content,
         status_code=upstream.status_code,
