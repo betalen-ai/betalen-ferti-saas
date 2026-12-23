@@ -2,7 +2,7 @@ import asyncio
 from logging.config import fileConfig
 
 from alembic import context
-from sqlalchemy import pool
+from sqlalchemy import pool, text
 from sqlalchemy.ext.asyncio import async_engine_from_config
 
 from app.config import settings
@@ -17,16 +17,16 @@ if config.config_file_name is not None:
 
 target_metadata = Base.metadata
 
-TARGET_SCHEMA = "ferti"
+TARGET_SCHEMAS = ["ferti", "org"]
 VERSION_SCHEMA = "public"
 VERSION_TABLE = "alembic_version_beta_organization"
 
 
 def include_name(name, type_, parent_names):
     if type_ == "schema":
-        return name in [TARGET_SCHEMA, VERSION_SCHEMA]
+        return name in TARGET_SCHEMAS + [VERSION_SCHEMA]
     elif type_ == "table":
-        return parent_names.get("schema_name") == TARGET_SCHEMA
+        return parent_names.get("schema_name") in TARGET_SCHEMAS
     return True
 
 
@@ -39,13 +39,15 @@ def run_migrations_offline() -> None:
         include_name=include_name,
         version_table_schema=VERSION_SCHEMA,
         version_table=VERSION_TABLE,
-        schema_translate_map={None: TARGET_SCHEMA},
     )
     with context.begin_transaction():
         context.run_migrations()
 
 
 def do_run_migrations(connection) -> None:
+    for schema in TARGET_SCHEMAS:
+        connection.execute(text(f"CREATE SCHEMA IF NOT EXISTS {schema}"))
+
     context.configure(
         connection=connection,
         target_metadata=target_metadata,
@@ -53,7 +55,6 @@ def do_run_migrations(connection) -> None:
         include_name=include_name,
         version_table_schema=VERSION_SCHEMA,
         version_table=VERSION_TABLE,
-        schema_translate_map={None: TARGET_SCHEMA},
         compare_type=True,
     )
     with context.begin_transaction():
@@ -68,6 +69,7 @@ async def run_async_migrations() -> None:
     )
     async with connectable.connect() as connection:
         await connection.run_sync(do_run_migrations)
+        await connection.commit()  # <-- commit the transaction
     await connectable.dispose()
 
 
