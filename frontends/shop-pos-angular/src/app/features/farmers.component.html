@@ -4,10 +4,23 @@
     <h1>Farmers</h1>
     <p>Keep customer contacts, opening balances and credit limits together.</p>
   </div>
+  <button
+    *ngIf="!showForm"
+    type="button"
+    class="btn btn-primary primary-action add-btn"
+    (click)="openAddForm()">
+    <i class="bi bi-person-plus"></i> Add Farmer
+  </button>
 </header>
 
-<section class="panel form-panel">
-  <div class="panel-title"><h2>Add farmer</h2></div>
+<!-- Add Screen -->
+<section class="panel form-panel" *ngIf="showForm">
+  <div class="panel-title">
+    <h2>Add farmer</h2>
+    <button type="button" class="btn secondary-action" (click)="closeForm()">
+      <i class="bi bi-arrow-left"></i> Back
+    </button>
+  </div>
 
   <div class="form-grid three">
     <label>Name<input class="form-control" [(ngModel)]="farmerName" placeholder="Full name"></label>
@@ -23,41 +36,76 @@
   <p class="warn" *ngIf="duplicateMobile">A farmer with this mobile number already exists.</p>
   <p class="error" *ngIf="feedback">{{ feedback }}</p>
 
-  <button type="button" class="btn btn-primary primary-action" [disabled]="!canSaveFarmer" (click)="saveFarmer()">
-    <i class="bi bi-person-plus"></i> Add farmer
-  </button>
+  <div class="button-row">
+    <button type="button" class="btn btn-primary primary-action" [disabled]="!canSaveFarmer" (click)="saveFarmer()">
+      <i class="bi bi-person-plus"></i> Add farmer
+    </button>
+    <button type="button" class="btn secondary-action" (click)="closeForm()">
+      Cancel
+    </button>
+  </div>
 </section>
 
-<section class="panel table-panel">
+<!-- Directory — brands-style list -->
+<section class="panel table-panel" *ngIf="!showForm">
   <div class="panel-title">
     <h2>Farmer directory</h2>
-    <div class="filters">
-      <input class="form-control" [(ngModel)]="farmerSearch" placeholder="Search farmers">
-      <label class="filter-check"><input type="checkbox" [(ngModel)]="duesOnly"> Has dues</label>
-      <label class="filter-check"><input type="checkbox" [(ngModel)]="overdueOnly"> Overdue</label>
+    <span class="count-badge">{{ filteredFarmers().length }} of {{ farmerService.farmers().length }} farmers</span>
+  </div>
+
+  <!-- GLOBAL SEARCH -->
+  <div class="global-search">
+    <i class="bi bi-search search-icon" aria-hidden="true"></i>
+    <input
+      class="form-control search-input-inline"
+      [(ngModel)]="farmerSearch"
+      placeholder="Search by name, mobile, village, dues, overdue…">
+  </div>
+
+  <p class="error" *ngIf="feedback">{{ feedback }}</p>
+
+  <div class="list-wrap" *ngIf="filteredFarmers().length; else noFarmers">
+    <div class="brand-row farmer-row" *ngFor="let farmer of filteredFarmers(); trackBy: trackById">
+
+      <!-- RIBBON: green = clear, red = has dues -->
+      <div class="ribbon-wrapper" [ngClass]="farmerRibbonClass(farmer)">
+        <div class="corner-ribbon">{{ farmerRibbonLabel(farmer) }}</div>
+      </div>
+
+      <div class="brand-info">
+        <b class="brand-name">{{ farmer.name }}</b>
+        <span class="manufacturer">
+          {{ farmer.village || 'No village' }}
+          · {{ farmer.mobile }}
+          <ng-container *ngIf="farmer.address"> · {{ farmer.address }}</ng-container>
+        </span>
+
+        <div class="farmer-meta">
+          <span class="meta-chip">
+            Outstanding:
+            <b [class.danger]="farmerOverdue(farmer.id)">
+              {{ khataService.farmerBalance(farmer.id) | currency:'INR':'symbol':'1.0-0':'en-IN' }}
+            </b>
+          </span>
+          <span class="meta-chip" *ngIf="farmer.lastBillDate">
+            Last bill: {{ farmer.lastBillDate | date:'dd MMM yyyy' }}
+          </span>
+          <span class="meta-chip" *ngIf="farmerOverdue(farmer.id)" style="background:#fde2e1;color:#9a0000;">
+            Overdue
+          </span>
+        </div>
+
+        <div class="farmer-actions">
+          <a class="btn secondary-action" routerLink="/app/khata" [queryParams]="{ farmer: farmer.id }">View khata</a>
+        </div>
+      </div>
+
     </div>
   </div>
 
-  <div class="table-wrap" *ngIf="filteredFarmers().length; else noFarmers">
-    <table>
-      <thead>
-        <tr><th>Farmer</th><th>Village</th><th>Mobile</th><th>Outstanding</th><th>Last bill</th><th></th></tr>
-      </thead>
-      <tbody>
-        <tr *ngFor="let farmer of filteredFarmers(); trackBy: trackById">
-          <td><b>{{ farmer.name }}</b></td>
-          <td>{{ farmer.village || '—' }}</td>
-          <td>{{ farmer.mobile }}</td>
-          <td [class.danger]="farmerOverdue(farmer.id)">
-            {{ khataService.farmerBalance(farmer.id) | currency:'INR':'symbol':'1.0-0':'en-IN' }}
-          </td>
-          <td>{{ farmer.lastBillDate ? (farmer.lastBillDate | date:'dd MMM yyyy') : '—' }}</td>
-          <td>
-            <a class="btn secondary-action" routerLink="/app/khata" [queryParams]="{ farmer: farmer.id }">View khata</a>
-          </td>
-        </tr>
-      </tbody>
-    </table>
-  </div>
-  <ng-template #noFarmers><p class="empty">No matching farmers found.</p></ng-template>
+  <ng-template #noFarmers>
+    <p class="empty">
+      {{ farmerSearch ? 'No farmers match your search.' : 'No farmers yet. Tap "Add Farmer" to create one.' }}
+    </p>
+  </ng-template>
 </section>

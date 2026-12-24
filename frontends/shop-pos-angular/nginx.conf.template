@@ -1,8 +1,7 @@
 server {
-    listen 80;
-    server_name localhost;
-    
-    # Point root to the browser folder
+    listen ${PORT};
+    server_name _;
+
     root /usr/share/nginx/html/browser;
     index index.html;
 

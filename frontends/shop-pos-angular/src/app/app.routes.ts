@@ -23,6 +23,7 @@ export const routes: Routes = [
       { path: 'pos', data: { page: 'pos' }, loadComponent: () => import('./features/app-feature.component').then(m => m.AppFeatureComponent) },
       { path: 'products', data: { page: 'products' }, loadComponent: () => import('./features/app-feature.component').then(m => m.AppFeatureComponent) },
       { path: 'brands', data: { page: 'brands' }, loadComponent: () => import('./features/app-feature.component').then(m => m.AppFeatureComponent) },
+       { path: 'categories', data: { page: 'categories' }, loadComponent: () => import('./features/app-feature.component').then(m => m.AppFeatureComponent) },
       { path: 'stock', data: { page: 'stock' }, loadComponent: () => import('./features/app-feature.component').then(m => m.AppFeatureComponent) },
       { path: 'farmers', data: { page: 'farmers' }, loadComponent: () => import('./features/app-feature.component').then(m => m.AppFeatureComponent) },
       { path: 'khata', data: { page: 'khata' }, loadComponent: () => import('./features/app-feature.component').then(m => m.AppFeatureComponent) },

@@ -20,7 +20,7 @@ services:
       - pg_data:/var/lib/postgresql/data
       - ./postgres/init:/docker-entrypoint-initdb.d
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U betalen -d betalen_db"]
+      test: [ "CMD-SHELL", "pg_isready -U betalen -d betalen_db" ]
       interval: 5s
       timeout: 5s
       retries: 10
@@ -116,6 +116,8 @@ services:
     build: ./frontends/shop-pos-angular
     ports:
       - "4200:80"
+    environment:
+      PORT: "80"
     depends_on:
       - api-gateway
     networks:

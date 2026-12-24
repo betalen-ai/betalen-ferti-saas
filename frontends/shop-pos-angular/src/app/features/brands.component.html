@@ -2,74 +2,48 @@
   <div>
     <span class="eyebrow">PRODUCT CATALOG</span>
     <h1>Brands</h1>
-    <p>Manage the manufacturers and brands carried by your shop.</p>
+    <p>Browse the manufacturers and brands available in the system.</p>
   </div>
 </header>
-
-<section class="panel form-panel">
-  <div class="panel-title">
-    <h2>{{ editingBrandId ? 'Edit brand' : 'Add a brand' }}</h2>
-  </div>
-
-  <div class="form-grid">
-    <label>Brand name
-      <input class="form-control" [(ngModel)]="brandName" placeholder="e.g. Kisan Gold">
-    </label>
-    <label>Manufacturer
-      <input class="form-control" [(ngModel)]="brandManufacturer" placeholder="Company name">
-    </label>
-    <label class="wide">Notes
-      <input class="form-control" [(ngModel)]="brandNotes" placeholder="Optional details">
-    </label>
-  </div>
-
-  <p class="warn" *ngIf="duplicateBrandName">A brand with this name already exists.</p>
-  <p class="error" *ngIf="feedback">{{ feedback }}</p>
-
-  <div class="button-row">
-    <button type="button" class="btn btn-primary primary-action" [disabled]="!canSaveBrand" (click)="saveBrand()">
-      {{ editingBrandId ? 'Save changes' : 'Add brand' }}
-    </button>
-    <button *ngIf="editingBrandId" type="button" class="btn secondary-action" (click)="resetBrandForm()">
-      Cancel edit
-    </button>
-  </div>
-</section>
 
 <section class="panel table-panel">
   <div class="panel-title">
     <h2>Brand list</h2>
-    <span>{{ brandService.brands().length }} brands</span>
+    <span class="count-badge">{{ brandService.brands().length }} brands</span>
   </div>
 
-  <div class="table-wrap" *ngIf="brandService.brands().length; else noBrands">
-    <table>
-      <thead>
-        <tr>
-          <th>Brand</th>
-          <th>Manufacturer</th>
-          <th>Products</th>
-          <th>Status</th>
-          <th>Actions</th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr *ngFor="let brand of brandService.brands(); trackBy: trackById">
-          <td><b>{{ brand.name }}</b></td>
-          <td>{{ brand.manufacturer || '—' }}</td>
-          <td>{{ productCount(brand.id) }}</td>
-          <td>
-            <span class="status" [class.inactive]="!brand.active">{{ brand.active ? 'Active' : 'Inactive' }}</span>
-          </td>
-          <td>
-            <div class="row-actions">
-              <button type="button" class="btn secondary-action" (click)="editBrand(brand.id)">Edit</button>
-              <button *ngIf="brand.active" type="button" class="btn danger-button" (click)="deactivateBrand(brand.id)">Deactivate</button>
-            </div>
-          </td>
-        </tr>
-      </tbody>
-    </table>
+  <div class="search-container">
+    <i class="bi bi-search search-icon"></i>
+    <input 
+      type="text" 
+      class="form-control search-input" 
+      placeholder="Search brands or manufacturers..." 
+      [(ngModel)]="searchQuery">
   </div>
-  <ng-template #noBrands><p class="empty">No brands yet. Add your first brand above.</p></ng-template>
+
+  <div class="list-wrap" *ngIf="filteredBrands.length; else noBrands">
+    <div class="brand-row" *ngFor="let brand of filteredBrands; trackBy: trackById">
+      
+      <!-- SLANTED CORNER RIBBON -->
+      <div class="ribbon-wrapper" [ngClass]="brand.active ? 'active-ribbon' : 'inactive-ribbon'">
+        <div class="corner-ribbon">
+          {{ brand.active ? 'ACTIVE' : 'INACTIVE' }}
+        </div>
+      </div>
+
+      <!-- BRAND INFO (Left Side) -->
+      <div class="brand-info">
+        <b class="brand-name">{{ brand.name }}</b>
+        <span class="manufacturer">{{ brand.manufacturer || 'No manufacturer listed' }}</span>
+        <span class="product-count">{{ productCount(brand.id) }} products</span>
+      </div>
+
+    </div>
+  </div>
+
+  <ng-template #noBrands>
+    <p class="empty">
+      No brands found. {{ searchQuery ? 'Try a different search term.' : 'The catalog is currently empty.' }}
+    </p>
+  </ng-template>
 </section>

@@ -1,26 +1,564 @@
+
 <header class="page-heading">
   <div>
     <span class="eyebrow">SHOP PROFILE</span>
     <h1>Settings</h1>
-    <p>Update shop identity, tax preferences and your account details.</p>
+    <p>Manage your shop identity, business information, licences and account details.</p>
   </div>
+
+  <button
+    *ngIf="!showForm"
+    type="button"
+    class="btn btn-primary primary-action add-btn"
+    (click)="openEditForm()">
+    <i class="bi bi-pencil-square"></i> Edit Settings
+  </button>
 </header>
 
-<section class="panel form-panel">
-  <div class="panel-title"><h2>Shop profile</h2></div>
-  <div class="form-grid">
-    <label>Shop name<input class="form-control" [(ngModel)]="settingsShopName"></label>
-    <label>GSTIN<input class="form-control" [(ngModel)]="settingsGstin" placeholder="Optional"></label>
-    <label class="wide">Shop address<textarea class="form-control" rows="3" [(ngModel)]="settingsAddress"></textarea></label>
-  </div>
-  <p class="error" *ngIf="feedback">{{ feedback }}</p>
-  <button type="button" class="btn btn-primary primary-action" (click)="saveSettings()">Save settings</button>
-</section>
+<!-- ================= EDIT VIEW ================= -->
+<ng-container *ngIf="showForm && tenantDetails">
 
-<section class="panel form-panel">
-  <div class="panel-title"><h2>Tax and data</h2></div>
-  <label class="settings-toggle">
-    <input type="checkbox" [(ngModel)]="taxExclusive"> Prices are tax-exclusive (default is tax-inclusive)
-  </label>
-  <p class="hint">Tax settings are saved with your shop settings. Product GST rates are configured per product in Product Catalog.</p>
+  <!-- Business Information -->
+  <section class="panel form-panel">
+    <div class="panel-title">
+      <h2><i class="bi bi-shop"></i> Business Information</h2>
+      <button type="button" class="btn secondary-action" (click)="closeForm()">
+        <i class="bi bi-arrow-left"></i> Back
+      </button>
+    </div>
+
+    <div class="form-grid">
+      <label>
+        Shop name *
+        <input class="form-control" [(ngModel)]="tenantDetails.name">
+      </label>
+
+      <label>
+        Subdomain
+        <input class="form-control" [(ngModel)]="tenantDetails.subdomain">
+      </label>
+
+      <label>
+        GSTIN
+        <input class="form-control" [(ngModel)]="tenantDetails.gstin">
+      </label>
+
+      <label>
+        PAN
+        <input class="form-control" [(ngModel)]="tenantDetails.pan">
+      </label>
+
+      <label>
+        Primary mobile
+        <input class="form-control" [(ngModel)]="tenantDetails.phone">
+      </label>
+
+      <label>
+        Alternate mobile
+        <input class="form-control" [(ngModel)]="tenantDetails.alternate_mobile">
+      </label>
+
+      <label>
+        Logo URL
+        <input class="form-control" [(ngModel)]="tenantDetails.logo_url">
+      </label>
+
+      <label>
+        Shop types (comma separated)
+        <input class="form-control" [(ngModel)]="shopTypesText">
+      </label>
+    </div>
+  </section>
+
+  <!-- Address Information -->
+  <section class="panel form-panel">
+    <div class="panel-title">
+      <h2><i class="bi bi-geo-alt"></i> Address Information</h2>
+    </div>
+
+    <div class="form-grid">
+      <label class="wide">
+        Address
+        <textarea class="form-control" rows="2"
+          [(ngModel)]="tenantDetails.address_line"></textarea>
+      </label>
+
+      <label>
+        Village / Town
+        <input class="form-control" [(ngModel)]="tenantDetails.village_town">
+      </label>
+
+      <label>
+        Mandal / Taluk
+        <input class="form-control" [(ngModel)]="tenantDetails.mandal_taluk">
+      </label>
+
+      <label>
+        District
+        <input class="form-control" [(ngModel)]="tenantDetails.district">
+      </label>
+
+      <label>
+        State
+        <input class="form-control" [(ngModel)]="tenantDetails.state">
+      </label>
+
+      <label>
+        Pincode
+        <input class="form-control" [(ngModel)]="tenantDetails.pincode">
+      </label>
+
+      <label>
+        Latitude
+        <input type="number" step="any" class="form-control"
+          [(ngModel)]="tenantDetails.latitude">
+      </label>
+
+      <label>
+        Longitude
+        <input type="number" step="any" class="form-control"
+          [(ngModel)]="tenantDetails.longitude">
+      </label>
+    </div>
+  </section>
+
+  <!-- Business Details -->
+  <section class="panel form-panel">
+    <div class="panel-title">
+      <h2><i class="bi bi-graph-up"></i> Business Details</h2>
+    </div>
+
+    <div class="form-grid">
+      <label>
+        Years in business
+        <input type="number" min="0" class="form-control"
+          [(ngModel)]="tenantDetails.years_in_business">
+      </label>
+
+      <label>
+        Farmers served range
+        <input class="form-control"
+          [(ngModel)]="tenantDetails.farmers_served_range">
+      </label>
+
+      <label>
+        Current business system
+        <input class="form-control"
+          [(ngModel)]="tenantDetails.current_system">
+      </label>
+
+      <label>
+        Referral code
+        <input class="form-control"
+          [(ngModel)]="tenantDetails.referral_code">
+      </label>
+
+      <label>
+        How did you hear about us?
+        <input class="form-control"
+          [(ngModel)]="tenantDetails.heard_from">
+      </label>
+    </div>
+  </section>
+
+  <!-- Licence Details -->
+  <section class="panel form-panel">
+    <div class="panel-title">
+      <h2><i class="bi bi-card-checklist"></i> Business Licences</h2>
+    </div>
+
+    <div class="form-grid">
+      <label>
+        Fertilizer licence number
+        <input class="form-control"
+          [(ngModel)]="tenantDetails.fertilizer_licence_no">
+      </label>
+
+      <label>
+        Fertilizer licence expiry
+        <input type="date" class="form-control"
+          [(ngModel)]="tenantDetails.fertilizer_licence_expiry">
+      </label>
+
+      <label>
+        Pesticide licence number
+        <input class="form-control"
+          [(ngModel)]="tenantDetails.pesticide_licence_no">
+      </label>
+
+      <label>
+        Pesticide licence expiry
+        <input type="date" class="form-control"
+          [(ngModel)]="tenantDetails.pesticide_licence_expiry">
+      </label>
+
+      <label>
+        Seed licence number
+        <input class="form-control"
+          [(ngModel)]="tenantDetails.seed_licence_no">
+      </label>
+
+      <label>
+        Seed licence expiry
+        <input type="date" class="form-control"
+          [(ngModel)]="tenantDetails.seed_licence_expiry">
+      </label>
+    </div>
+  </section>
+
+  <!-- Preferences -->
+  <section class="panel form-panel">
+    <div class="panel-title">
+      <h2><i class="bi bi-sliders"></i> Preferences & Consent</h2>
+    </div>
+
+    <div class="form-grid">
+      <label>
+        Preferred language
+        <select class="form-control" [(ngModel)]="tenantDetails.language">
+          <option value="">Select language</option>
+          <option value="en">English</option>
+          <option value="te">Telugu</option>
+          <option value="hi">Hindi</option>
+        </select>
+      </label>
+
+      <label>
+        Terms version
+        <input class="form-control"
+          [(ngModel)]="tenantDetails.consent_terms_version">
+      </label>
+
+      <label class="settings-toggle">
+        <input type="checkbox"
+          [(ngModel)]="tenantDetails.consent_whatsapp">
+        WhatsApp communication consent
+      </label>
+    </div>
+  </section>
+
+  <!-- Tax Settings -->
+  <section class="panel form-panel">
+    <div class="panel-title">
+      <h2><i class="bi bi-receipt"></i> Tax Preferences</h2>
+    </div>
+
+    <label class="settings-toggle">
+      <input type="checkbox" [(ngModel)]="taxExclusive">
+      Prices are tax-exclusive (GST added on top)
+    </label>
+
+    <p class="hint">
+      Product GST rates are configured separately in Product Catalog.
+    </p>
+  </section>
+
+  <section class="panel form-panel">
+    <p class="error" *ngIf="feedback">{{ feedback }}</p>
+
+    <div class="button-row">
+      <button type="button" class="btn btn-primary primary-action"
+        (click)="saveSettings()">
+        <i class="bi bi-check-circle"></i> Save Settings
+      </button>
+
+      <button type="button" class="btn secondary-action"
+        (click)="closeForm()">
+        Cancel
+      </button>
+    </div>
+  </section>
+</ng-container>
+
+<!-- ================= SUMMARY VIEW ================= -->
+<ng-container *ngIf="!showForm && tenantDetails">
+
+  <section class="panel table-panel">
+    <div class="panel-title">
+      <h2>Business Information</h2>
+    </div>
+
+    <div class="summary-grid">
+      <div class="summary-item">
+        <span class="label">Shop Name</span>
+        <strong>{{ tenantDetails.name || '—' }}</strong>
+      </div>
+
+      <div class="summary-item">
+        <span class="label">Subdomain</span>
+        <strong>{{ tenantDetails.subdomain || '—' }}</strong>
+      </div>
+
+      <div class="summary-item">
+        <span class="label">GSTIN</span>
+        <strong>{{ tenantDetails.gstin || '—' }}</strong>
+      </div>
+
+      <div class="summary-item">
+        <span class="label">PAN</span>
+        <strong>{{ tenantDetails.pan || '—' }}</strong>
+      </div>
+
+      <div class="summary-item">
+        <span class="label">Primary Mobile</span>
+        <strong>{{ tenantDetails.phone || '—' }}</strong>
+      </div>
+
+      <div class="summary-item">
+        <span class="label">Alternate Mobile</span>
+        <strong>{{ tenantDetails.alternate_mobile || '—' }}</strong>
+      </div>
+
+      <div class="summary-item">
+        <span class="label">Shop Types</span>
+        <strong>{{ tenantDetails.shop_types?.join(', ') || '—' }}</strong>
+      </div>
+
+      <div class="summary-item">
+        <span class="label">Logo URL</span>
+        <strong>{{ tenantDetails.logo_url || '—' }}</strong>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel table-panel">
+    <div class="panel-title">
+      <h2>Address Information</h2>
+    </div>
+
+    <div class="summary-grid">
+      <div class="summary-item wide">
+        <span class="label">Address</span>
+        <strong>{{ tenantDetails.address_line || tenantDetails.address || '—' }}</strong>
+      </div>
+
+      <div class="summary-item">
+        <span class="label">Village / Town</span>
+        <strong>{{ tenantDetails.village_town || '—' }}</strong>
+      </div>
+
+      <div class="summary-item">
+        <span class="label">Mandal / Taluk</span>
+        <strong>{{ tenantDetails.mandal_taluk || '—' }}</strong>
+      </div>
+
+      <div class="summary-item">
+        <span class="label">District</span>
+        <strong>{{ tenantDetails.district || '—' }}</strong>
+      </div>
+
+      <div class="summary-item">
+        <span class="label">State</span>
+        <strong>{{ tenantDetails.state || '—' }}</strong>
+      </div>
+
+      <div class="summary-item">
+        <span class="label">Pincode</span>
+        <strong>{{ tenantDetails.pincode || '—' }}</strong>
+      </div>
+
+      <div class="summary-item">
+        <span class="label">Latitude</span>
+        <strong>{{ tenantDetails.latitude ?? '—' }}</strong>
+      </div>
+
+      <div class="summary-item">
+        <span class="label">Longitude</span>
+        <strong>{{ tenantDetails.longitude ?? '—' }}</strong>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel table-panel">
+    <div class="panel-title">
+      <h2>Business Details</h2>
+    </div>
+
+    <div class="summary-grid">
+      <div class="summary-item">
+        <span class="label">Years in Business</span>
+        <strong>{{ tenantDetails.years_in_business ?? '—' }}</strong>
+      </div>
+
+      <div class="summary-item">
+        <span class="label">Farmers Served</span>
+        <strong>{{ tenantDetails.farmers_served_range || '—' }}</strong>
+      </div>
+
+      <div class="summary-item">
+        <span class="label">Current System</span>
+        <strong>{{ tenantDetails.current_system || '—' }}</strong>
+      </div>
+
+      <div class="summary-item">
+        <span class="label">Referral Code</span>
+        <strong>{{ tenantDetails.referral_code || '—' }}</strong>
+      </div>
+
+      <div class="summary-item">
+        <span class="label">Heard From</span>
+        <strong>{{ tenantDetails.heard_from || '—' }}</strong>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel table-panel">
+    <div class="panel-title">
+      <h2>Business Licences</h2>
+    </div>
+
+    <div class="summary-grid">
+      <div class="summary-item">
+        <span class="label">Fertilizer Licence</span>
+        <strong>{{ tenantDetails.fertilizer_licence_no || '—' }}</strong>
+      </div>
+
+      <div class="summary-item">
+        <span class="label">Fertilizer Expiry</span>
+        <strong>{{ tenantDetails.fertilizer_licence_expiry | date:'mediumDate' }}</strong>
+      </div>
+
+      <div class="summary-item">
+        <span class="label">Pesticide Licence</span>
+        <strong>{{ tenantDetails.pesticide_licence_no || '—' }}</strong>
+      </div>
+
+      <div class="summary-item">
+        <span class="label">Pesticide Expiry</span>
+        <strong>{{ tenantDetails.pesticide_licence_expiry | date:'mediumDate' }}</strong>
+      </div>
+
+      <div class="summary-item">
+        <span class="label">Seed Licence</span>
+        <strong>{{ tenantDetails.seed_licence_no || '—' }}</strong>
+      </div>
+
+      <div class="summary-item">
+        <span class="label">Seed Expiry</span>
+        <strong>{{ tenantDetails.seed_licence_expiry | date:'mediumDate' }}</strong>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel table-panel">
+    <div class="panel-title">
+      <h2>Preferences & Account</h2>
+    </div>
+
+    <div class="summary-grid">
+      <div class="summary-item">
+        <span class="label">Language</span>
+        <strong>{{ tenantDetails.language || '—' }}</strong>
+      </div>
+
+      <div class="summary-item">
+        <span class="label">WhatsApp Consent</span>
+        <strong>{{ tenantDetails.consent_whatsapp ? 'Yes' : 'No' }}</strong>
+      </div>
+
+      <div class="summary-item">
+        <span class="label">Subscription</span>
+        <strong>{{ tenantDetails.subscription_plan || '—' }}</strong>
+      </div>
+
+      <div class="summary-item">
+        <span class="label">Account Status</span>
+        <strong>{{ tenantDetails.status || '—' }}</strong>
+      </div>
+
+      <div class="summary-item">
+        <span class="label">Reference Number</span>
+        <strong>{{ tenantDetails.reference_no || '—' }}</strong>
+      </div>
+
+      <div class="summary-item">
+        <span class="label">Tenant ID</span>
+        <strong>{{ tenantDetails.id || '—' }}</strong>
+      </div>
+
+      <div class="summary-item">
+        <span class="label">Created At</span>
+        <strong>{{ tenantDetails.created_at | date:'medium' }}</strong>
+      </div>
+
+      <div class="summary-item">
+        <span class="label">Updated At</span>
+        <strong>{{ tenantDetails.updated_at | date:'medium' }}</strong>
+      </div>
+
+      <div class="summary-item">
+        <span class="label">Submitted At</span>
+        <strong>{{ tenantDetails.submitted_at | date:'medium' }}</strong>
+      </div>
+
+      <div class="summary-item">
+        <span class="label">Reviewed At</span>
+        <strong>{{ tenantDetails.reviewed_at | date:'medium' }}</strong>
+      </div>
+
+      <div class="summary-item">
+        <span class="label">Reviewed By</span>
+        <strong>{{ tenantDetails.reviewed_by || '—' }}</strong>
+      </div>
+
+      <div class="summary-item">
+        <span class="label">Review Reason</span>
+        <strong>{{ tenantDetails.review_reason || '—' }}</strong>
+      </div>
+
+      <div class="summary-item">
+        <span class="label">Approved At</span>
+        <strong>{{ tenantDetails.approved_at | date:'medium' }}</strong>
+      </div>
+
+      <div class="summary-item">
+        <span class="label">Suspended At</span>
+        <strong>{{ tenantDetails.suspended_at | date:'medium' }}</strong>
+      </div>
+
+      <div class="summary-item">
+        <span class="label">Closed At</span>
+        <strong>{{ tenantDetails.closed_at | date:'medium' }}</strong>
+      </div>
+
+      <div class="summary-item">
+        <span class="label">Consent Version</span>
+        <strong>{{ tenantDetails.consent_terms_version || '—' }}</strong>
+      </div>
+
+      <div class="summary-item">
+        <span class="label">Consent Date</span>
+        <strong>{{ tenantDetails.consent_at | date:'medium' }}</strong>
+      </div>
+
+      <div class="summary-item">
+        <span class="label">Consent IP</span>
+        <strong>{{ tenantDetails.consent_ip || '—' }}</strong>
+      </div>
+
+      <div class="summary-item">
+        <span class="label">Version</span>
+        <strong>{{ tenantDetails.version ?? '—' }}</strong>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel table-panel">
+    <div class="panel-title">
+      <h2>Tax Preferences</h2>
+    </div>
+
+    <div class="summary-grid">
+      <div class="summary-item">
+        <span class="label">Tax Pricing Mode</span>
+        <strong>{{ taxExclusive ? 'Tax-exclusive' : 'Tax-inclusive' }}</strong>
+      </div>
+    </div>
+  </section>
+
+</ng-container>
+
+<!-- Loading / Empty State -->
+<section class="panel" *ngIf="!tenantDetails">
+  <p>Loading shop profile...</p>
 </section>

@@ -1,0 +1,60 @@
+name: Spec to Jira Automation
+
+on:
+  pull_request:
+    types: [closed]
+    branches:
+      - main
+    paths:
+      - 'docs/**.md'
+
+jobs:
+  create-jira-tickets:
+    if: github.event.pull_request.merged == true
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install Dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install google-genai requests
+
+      - name: Find Changed Spec File
+        id: find_file
+        run: |
+          FILES=$(git diff --name-only ${{ github.event.pull_request.base.sha }} ${{ github.event.pull_request.merge_commit_sha }})
+          SPEC_FILE=""
+          for f in $FILES; do
+            if [[ "$f" == docs/*.md ]]; then
+              SPEC_FILE="$f"
+              break
+            fi
+          done
+          
+          if [ -z "$SPEC_FILE" ]; then
+            echo "skip=true" >> $GITHUB_OUTPUT
+          else
+            echo "skip=false" >> $GITHUB_OUTPUT
+            echo "spec_file=$SPEC_FILE" >> $GITHUB_OUTPUT
+          fi
+
+      - name: Run Automation Script
+        if: steps.find_file.outputs.skip == 'false'
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          JIRA_BASE_URL: ${{ secrets.JIRA_BASE_URL }}
+          JIRA_USER_EMAIL: ${{ secrets.JIRA_USER_EMAIL }}
+          JIRA_API_TOKEN: ${{ secrets.JIRA_API_TOKEN }}
+          JIRA_PROJECT_KEY: ${{ secrets.JIRA_PROJECT_KEY }}
+          SPEC_FILE_PATH: ${{ steps.find_file.outputs.spec_file }}
+        run: python .github/scripts/spec_to_jira.py
