@@ -1,11 +1,12 @@
 ﻿from app.models.base import Base
 from app.models.tenant import Tenant
-from app.models.org_user import OrgUser
-from app.models.subscription import Subscription
+from app.models.org_user import OrgUser, User
+from app.models.subscription import Subscription, TenantSubscription
 from app.models.role import Role
-from app.models.permission import Permission, RolePermission  # file containing Permission + RolePermission
+from app.models.permission import Permission, RolePermission
 
 from app.models.audit_log import AuditLog
+from app.models.auth_identity import AuthIdentity
 from app.models.bill import Bill, BillDraft, BillItem
 from app.models.brand import Brand
 from app.models.cashbook import CashbookEntry
@@ -22,8 +23,32 @@ from app.models.stock_lot import StockLot
 from app.models.stock_movement import StockMovement
 
 __all__ = [
-    "Base", "Tenant", "Role", "Permission", "RolePermission", "OrgUser", "Subscription",
-    "AuditLog", "Bill", "BillDraft", "BillItem", "Brand", "CashbookEntry", "Category",
-    "Farmer", "KhataEntry", "Pack", "Payment", "PaymentAllocation", "Product",
-    "RefreshSession", "Season", "Setting", "StockLot", "StockMovement",
+    "Base",
+    "Tenant",
+    "Role",
+    "Permission",
+    "RolePermission",
+    "OrgUser",
+    "User",
+    "Subscription",
+    "TenantSubscription",
+    "AuditLog",
+    "AuthIdentity",
+    "Bill",
+    "BillDraft",
+    "BillItem",
+    "Brand",
+    "CashbookEntry",
+    "Category",
+    "Farmer",
+    "KhataEntry",
+    "Pack",
+    "Payment",
+    "PaymentAllocation",
+    "Product",
+    "RefreshSession",
+    "Season",
+    "Setting",
+    "StockLot",
+    "StockMovement",
 ]
