@@ -25,12 +25,15 @@ from app.routes import (
 
 app = FastAPI(title="beta_organization", version="0.1.0")
 
-# Core org routes
+# Core org routes — auth is now v2
 app.include_router(auth.router, prefix="/api/v1/auth", tags=["auth"])
-app.include_router(tenants.router, prefix="/api/v1/tenants", tags=["tenants"])
-app.include_router(org_users.router, prefix="/api/v1/org_users", tags=["org_users"])
-app.include_router(roles.router, prefix="/api/v1/roles", tags=["roles"])
-app.include_router(subscriptions.router, prefix="/api/v1/subscriptions", tags=["subscriptions"])
+
+# Temporarily disabled until these routers are aligned to v2 columns
+# (they still reference dropped columns: subdomain, subscription_plan, full_name, role_id)
+# app.include_router(tenants.router, prefix="/api/v1/tenants", tags=["tenants"])
+# app.include_router(org_users.router, prefix="/api/v1/org_users", tags=["org_users"])
+# app.include_router(roles.router, prefix="/api/v1/roles", tags=["roles"])
+# app.include_router(subscriptions.router, prefix="/api/v1/subscriptions", tags=["subscriptions"])
 
 # Shop / ferti routes (each router already defines its own prefix & tag)
 app.include_router(brands.router, prefix="/api/v1")

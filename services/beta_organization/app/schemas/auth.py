@@ -1,10 +1,7 @@
-﻿import uuid
-from pydantic import BaseModel, EmailStr, Field
+﻿from pydantic import BaseModel, EmailStr, Field
 
 
 class LoginRequest(BaseModel):
-    tenant_id: str | None = None
-    subdomain: str | None = None
     email: EmailStr
     password: str
 
@@ -17,7 +14,7 @@ class TokenResponse(BaseModel):
 
 
 class RefreshRequest(BaseModel):
-    refresh_token: str | None = None  # optional: falls back to httpOnly cookie
+    refresh_token: str | None = None
 
 
 class LogoutRequest(BaseModel):
