@@ -1,4 +1,4 @@
-﻿
+﻿# app/routes/tenant.py
 import uuid
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -16,7 +16,7 @@ from app.deps import (
 from app.models.org_user import OrgUser
 from app.models.tenant import Tenant
 from app.schemas.tenant import (
-    SubdomainCheckOut,
+    SubscriptionOut,
     TenantListOut,
     TenantOut,
     TenantSignupRequest,
@@ -25,6 +25,7 @@ from app.schemas.tenant import (
 )
 from app.services.auth_service import create_access_token
 from app.services.tenant_service import (
+    get_subscription_for_tenant,
     signup_tenant,
     update_tenant as update_tenant_service,
 )
@@ -34,11 +35,10 @@ router = APIRouter()
 
 # ---- common helpers ----
 
+
 async def _get(db: AsyncSession, tenant_id: uuid.UUID) -> Tenant:
     t = (
-        await db.execute(
-            select(Tenant).where(Tenant.id == tenant_id)
-        )
+        await db.execute(select(Tenant).where(Tenant.id == tenant_id))
     ).scalar_one_or_none()
 
     if not t:
@@ -46,7 +46,6 @@ async def _get(db: AsyncSession, tenant_id: uuid.UUID) -> Tenant:
             status.HTTP_404_NOT_FOUND,
             detail="tenant_not_found",
         )
-
     return t
 
 
@@ -58,22 +57,16 @@ def _authorize(cu: CurrentUser, tenant_id: uuid.UUID) -> None:
         )
 
 
-async def _subdomain_taken(
-    db: AsyncSession,
-    name: str,
-    exclude: uuid.UUID | None = None,
-) -> bool:
-    q = select(Tenant.id).where(Tenant.subdomain == name)
-
-    if exclude:
-        q = q.where(Tenant.id != exclude)
-
-    return (
-        await db.execute(q.limit(1))
-    ).scalar_one_or_none() is not None
+async def _to_out(db: AsyncSession, t: Tenant) -> TenantOut:
+    out = TenantOut.model_validate(t)
+    sub = await get_subscription_for_tenant(db, t.id)
+    if sub:
+        out.subscription = SubscriptionOut.model_validate(sub)
+    return out
 
 
 # ---- public: tenant signup ----
+
 
 @router.post(
     "",
@@ -84,15 +77,8 @@ async def create_tenant(
     payload: TenantSignupRequest,
     db: AsyncSession = Depends(get_db),
 ):
-    if await _subdomain_taken(db, payload.subdomain):
-        raise HTTPException(
-            status.HTTP_409_CONFLICT,
-            detail="subdomain_taken",
-        )
-
     try:
         tenant = await signup_tenant(db, payload)
-
     except IntegrityError:
         await db.rollback()
         raise HTTPException(
@@ -116,33 +102,13 @@ async def create_tenant(
     )
 
     return TenantSignupResponse(
-        tenant=TenantOut.model_validate(tenant),
+        tenant=await _to_out(db, tenant),
         access_token=token,
     )
 
 
-# ---- public: check subdomain ----
-
-@router.get(
-    "/subdomain-available",
-    response_model=SubdomainCheckOut,
-)
-async def subdomain_available(
-    name: str = Query(
-        ...,
-        min_length=2,
-        max_length=40,
-        pattern=r"^[a-z0-9-]+$",
-    ),
-    db: AsyncSession = Depends(get_db),
-):
-    return SubdomainCheckOut(
-        subdomain=name,
-        available=not await _subdomain_taken(db, name),
-    )
-
-
 # ---- authenticated: current tenant ----
+
 
 @router.get("/me", response_model=TenantOut)
 async def my_tenant(
@@ -154,11 +120,11 @@ async def my_tenant(
             status.HTTP_400_BAD_REQUEST,
             detail="no_tenant_on_token",
         )
-
-    return await _get(db, cu.tenant_id)
+    return await _to_out(db, await _get(db, cu.tenant_id))
 
 
 # ---- super admin: list tenants ----
+
 
 @router.get("", response_model=TenantListOut)
 async def list_tenants(
@@ -171,34 +137,31 @@ async def list_tenants(
     filters = []
 
     if q:
-        filters.append(
-            Tenant.name.ilike(f"%{q}%")
-            | Tenant.subdomain.ilike(f"%{q}%")
-        )
+        filters.append(Tenant.name.ilike(f"%{q}%"))
 
     if status_filter:
         filters.append(Tenant.status == status_filter)
 
     total = (
-        await db.execute(
-            select(func.count())
-            .select_from(Tenant)
-            .where(*filters)
-        )
+        await db.execute(select(func.count()).select_from(Tenant).where(*filters))
     ).scalar_one()
 
     rows = (
-        await db.execute(
-            select(Tenant)
-            .where(*filters)
-            .order_by(Tenant.created_at.desc())
-            .limit(page.limit)
-            .offset(page.offset)
+        (
+            await db.execute(
+                select(Tenant)
+                .where(*filters)
+                .order_by(Tenant.created_at.desc())
+                .limit(page.limit)
+                .offset(page.offset)
+            )
         )
-    ).scalars().all()
+        .scalars()
+        .all()
+    )
 
     return TenantListOut(
-        tenants=[TenantOut.model_validate(t) for t in rows],
+        tenants=[await _to_out(db, t) for t in rows],
         total=total,
         limit=page.limit,
         offset=page.offset,
@@ -207,6 +170,7 @@ async def list_tenants(
 
 # ---- authenticated: get tenant by ID ----
 
+
 @router.get("/{tenant_id}", response_model=TenantOut)
 async def get_tenant(
     tenant_id: uuid.UUID,
@@ -214,10 +178,11 @@ async def get_tenant(
     cu: CurrentUser = Depends(get_current_user),
 ):
     _authorize(cu, tenant_id)
-    return await _get(db, tenant_id)
+    return await _to_out(db, await _get(db, tenant_id))
 
 
 # ---- authenticated: update tenant ----
+
 
 @router.patch("/{tenant_id}", response_model=TenantOut)
 async def update_tenant_api(
@@ -226,10 +191,8 @@ async def update_tenant_api(
     db: AsyncSession = Depends(get_db),
     cu: CurrentUser = Depends(get_current_user),
 ):
-    # Check tenant access
     _authorize(cu, tenant_id)
 
-    # Check user role
     if not cu.is_super_admin and cu.role not in (
         "TENANT",
         "OWNER",
@@ -240,43 +203,44 @@ async def update_tenant_api(
             detail="insufficient_role",
         )
 
-    # Call tenant update service
-    return await update_tenant_service(
+    t = await update_tenant_service(
         db=db,
         tenant_id=tenant_id,
         payload=payload,
     )
+    return await _to_out(db, t)
 
 
 # ---- tenant status management ----
+
 
 async def _set_status(
     db: AsyncSession,
     tenant_id: uuid.UUID,
     new_status: str,
+    reason: str | None = None,
 ) -> Tenant:
     tenant = await _get(db, tenant_id)
-
     tenant.status = new_status
-
+    if reason is not None:
+        tenant.suspended_reason = reason
     await db.commit()
     await db.refresh(tenant)
-
     return tenant
 
-
-# ---- super admin: suspend tenant ----
 
 @router.post("/{tenant_id}/suspend", response_model=TenantOut)
 async def suspend_tenant(
     tenant_id: uuid.UUID,
+    reason: str | None = None,
     db: AsyncSession = Depends(get_db),
     _: CurrentUser = Depends(require_super_admin),
 ):
-    return await _set_status(db, tenant_id, "suspended")
+    return await _to_out(
+        db,
+        await _set_status(db, tenant_id, "suspended", reason),
+    )
 
-
-# ---- super admin: activate tenant ----
 
 @router.post("/{tenant_id}/activate", response_model=TenantOut)
 async def activate_tenant(
@@ -284,10 +248,8 @@ async def activate_tenant(
     db: AsyncSession = Depends(get_db),
     _: CurrentUser = Depends(require_super_admin),
 ):
-    return await _set_status(db, tenant_id, "active")
+    return await _to_out(db, await _set_status(db, tenant_id, "active"))
 
-
-# ---- super admin: soft delete tenant ----
 
 @router.delete("/{tenant_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_tenant(
@@ -296,6 +258,5 @@ async def delete_tenant(
     _: CurrentUser = Depends(require_super_admin),
 ):
     """Soft delete: status -> deleted."""
-
     await _set_status(db, tenant_id, "deleted")
     return None
