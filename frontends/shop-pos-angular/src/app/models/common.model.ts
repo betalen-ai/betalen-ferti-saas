@@ -20,3 +20,9 @@ export interface RecordOut {
   updated_at: string;
   version: number;
 }
+export interface RecordIn {
+  id?: string | null;
+  created_at: string;
+  updated_at: string;
+  version: number;
+}

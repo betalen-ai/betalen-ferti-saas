@@ -1,0 +1,53 @@
+<header class="page-heading">
+  <div>
+    <span class="eyebrow">PRODUCT CATALOG</span>
+    <h1>Categories</h1>
+    <p>Browse the fertilizer product categories available in the system.</p>
+  </div>
+</header>
+
+<section class="panel table-panel">
+  <div class="panel-title">
+    <h2>Category list</h2>
+    <span class="count-badge">{{ categoryService.categories().length }} categories</span>
+  </div>
+
+  <div class="search-container">
+    <i class="bi bi-search search-icon"></i>
+    <input
+      type="text"
+      class="form-control search-input"
+      placeholder="Search categories or product types..."
+      [(ngModel)]="searchQuery">
+  </div>
+
+  <p class="error" *ngIf="feedback">{{ feedback }}</p>
+  <p class="empty" *ngIf="loading">Loading categories…</p>
+
+  <div class="list-wrap" *ngIf="!loading && filteredCategories.length; else noCategories">
+    <div class="brand-row" *ngFor="let category of filteredCategories; trackBy: trackById">
+
+      <!-- SLANTED CORNER RIBBON -->
+      <div class="ribbon-wrapper" [ngClass]="category.active ? 'active-ribbon' : 'inactive-ribbon'">
+        <div class="corner-ribbon">
+          {{ category.active ? 'ACTIVE' : 'INACTIVE' }}
+        </div>
+      </div>
+
+      <!-- CATEGORY INFO -->
+      <div class="brand-info">
+        <b class="brand-name">{{ category.name }}</b>
+        <span class="manufacturer">Type: {{ typeLabel(category.product_type) }}</span>
+        <span class="product-count">{{ productCount(category.id) }} products</span>
+      </div>
+
+    </div>
+  </div>
+
+  <ng-template #noCategories>
+    <p class="empty" *ngIf="!loading">
+      No categories found.
+      {{ searchQuery ? 'Try a different search term.' : 'The category list is currently empty.' }}
+    </p>
+  </ng-template>
+</section>

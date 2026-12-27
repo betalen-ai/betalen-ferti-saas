@@ -6,7 +6,7 @@ import { PackUnit } from '../models';
 export const SHOP_API_BASE = '';
 
 export interface PageQuery {
-  limit?: number;
+  limit?: number | 1000;
   offset?: number;
   search?: string;
   q?: string;

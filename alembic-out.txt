@@ -1,0 +1,25 @@
+﻿docker :  Container betalen-postgres Running 
+At line:1 char:1
++ docker compose run --rm beta_organization alembic upgrade head 2>&1 | ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ( Container betalen-postgres Running :String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+ Container betalen-postgres Waiting 
+ Container betalen-postgres Healthy 
+ Container betalen-ferti-saas-beta_organization-run-60774c019c71 Creating 
+ Container betalen-ferti-saas-beta_organization-run-60774c019c71 Created 
+INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+INFO  [alembic.runtime.migration] Running upgrade  -> a1b2c3d4e5f6, initial org tables
+INFO  [alembic.runtime.migration] Running upgrade a1b2c3d4e5f6 -> d4e5f6a7b8c9, Add tenant-scoped Ferti+ domain tables.
+INFO  [alembic.runtime.migration] Running upgrade d4e5f6a7b8c9 -> e1f2a3b4c5d6, Onboarding, approval, auth and audit tables.
+INFO  [alembic.runtime.migration] Running upgrade e1f2a3b4c5d6 -> fcd31bb21c84, align onboarding auth schema
+INFO  [alembic.runtime.migration] Running upgrade fcd31bb21c84 -> a1b2c3d4e5f7, add is_super_admin to org_users
+INFO  [alembic.runtime.migration] Running upgrade a1b2c3d4e5f7 -> v2a3b4c5d6e7, v2: instant activation, 6-month trial, subscription enforcement
+INFO  [alembic.runtime.migration] Running upgrade v2a3b4c5d6e7 -> v2b8c9d0e1f2, v2: instant activation, 6-month trial, subscription enforcement
+INFO  [alembic.runtime.migration] Running upgrade v2b8c9d0e1f2 -> c7d8e9f0a1b2, Add manufacturer and notes to tenant-scoped brands.
+INFO  [alembic.runtime.migration] Running upgrade c7d8e9f0a1b2 -> 999999999999, brands_shared_global
+INFO  [alembic.runtime.migration] Running upgrade 999999999999 -> aaaa1111bbbb, categories_shared_global
+INFO  [alembic.runtime.migration] Running upgrade aaaa1111bbbb -> bbbb2222cccc, master_products_shared_global
+INFO  [alembic.runtime.migration] Running upgrade bbbb2222cccc -> dddd4444eeee, seasons_shared_global

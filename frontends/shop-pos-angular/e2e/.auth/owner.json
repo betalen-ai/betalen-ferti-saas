@@ -1,0 +1,14 @@
+{
+  "cookies": [],
+  "origins": [
+    {
+      "origin": "http://localhost:4200",
+      "localStorage": [
+        {
+          "name": "ferti_has_session",
+          "value": "1"
+        }
+      ]
+    }
+  ]
+}

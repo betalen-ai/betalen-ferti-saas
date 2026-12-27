@@ -1,6 +1,6 @@
-import { RecordOut, TenantIn, DiscountType } from './common.model';
+import { DiscountType } from './common.model';
 
-export interface SeasonCreate extends TenantIn {
+export interface SeasonCreate {
   name: string;
   start_date: string;
   end_date: string;
@@ -10,7 +10,8 @@ export interface SeasonCreate extends TenantIn {
   grace_days?: number;
   late_interest_per_day?: number;
 }
-export interface SeasonUpdate extends TenantIn {
+
+export interface SeasonUpdate {
   name?: string | null;
   start_date?: string | null;
   end_date?: string | null;
@@ -20,7 +21,11 @@ export interface SeasonUpdate extends TenantIn {
   grace_days?: number | null;
   late_interest_per_day?: number | null;
 }
-export interface Season extends RecordOut {
+
+export interface Season {
+  id: string;
+  created_at: string;
+  updated_at: string;
   name: string;
   start_date: string;
   end_date: string;

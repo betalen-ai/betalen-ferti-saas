@@ -4,45 +4,70 @@
     <h1>Bills</h1>
     <p>Review completed sales and outstanding customer credit.</p>
   </div>
-  <a class="btn btn-primary primary-action" routerLink="/app/pos"><i class="bi bi-cart-plus"></i> New Sale</a>
+  <a class="btn btn-primary primary-action add-btn" routerLink="/app/pos">
+    <i class="bi bi-cart-plus"></i> New Sale
+  </a>
 </header>
 
 <section class="panel table-panel">
   <div class="panel-title">
     <h2>Bill register</h2>
-    <span>{{ billService.bills().length }} bills</span>
+    <span class="count-badge">{{ filteredBills().length }} of {{ billService.bills().length }} bills</span>
+  </div>
+
+  <!-- GLOBAL SEARCH -->
+  <div class="global-search">
+    <i class="bi bi-search search-icon" aria-hidden="true"></i>
+    <input
+      class="form-control search-input-inline"
+      [(ngModel)]="billSearch"
+      placeholder="Search by bill number, customer, date, amount, status…">
   </div>
 
   <p class="error" *ngIf="feedback">{{ feedback }}</p>
 
-  <div class="table-wrap" *ngIf="billService.bills().length; else noBills">
-    <table>
-      <thead>
-        <tr>
-          <th>Bill number</th><th>Date</th><th>Farmer</th><th>Payment / status</th>
-          <th>Total</th><th>Paid now</th><th>Balance</th><th>Actions</th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr *ngFor="let bill of billService.bills(); trackBy: trackById">
-          <td><b>{{ bill.bill_number }}</b></td>
-          <td>{{ bill.bill_date | date:'dd MMM yyyy' }}</td>
-          <td>{{ customerName(bill) }}</td>
-          <td>{{ bill.payment_type }} · {{ bill.status }}</td>
-          <td>{{ bill.total | currency:'INR':'symbol':'1.0-0':'en-IN' }}</td>
-          <td>{{ bill.paid_now | currency:'INR':'symbol':'1.0-0':'en-IN' }}</td>
-          <td [class.danger]="bill.balance > 0">{{ bill.balance | currency:'INR':'symbol':'1.0-0':'en-IN' }}</td>
-          <td>
-            <div class="row-actions">
-              <button type="button" class="btn secondary-action" (click)="print(bill, 'a4')">Print A4</button>
-              <button type="button" class="btn secondary-action" (click)="print(bill, 'thermal')">Print 80mm</button>
-              <button *ngIf="canShare(bill)" type="button" class="btn secondary-action" (click)="share(bill)">Share WhatsApp</button>
-              <button *ngIf="canVoid(bill)" type="button" class="btn danger-button" (click)="void(bill)">Void bill</button>
-            </div>
-          </td>
-        </tr>
-      </tbody>
-    </table>
+  <div class="list-wrap" *ngIf="filteredBills().length; else noBills">
+    <div class="brand-row bill-row" *ngFor="let bill of filteredBills(); trackBy: trackById">
+
+      <!-- RIBBON: green=paid, yellow=credit, red=void/held -->
+      <div class="ribbon-wrapper" [ngClass]="billRibbonClass(bill)">
+        <div class="corner-ribbon">{{ billRibbonLabel(bill) }}</div>
+      </div>
+
+      <div class="brand-info">
+        <b class="brand-name">{{ bill.bill_number }} · {{ customerName(bill) }}</b>
+        <span class="manufacturer">
+          {{ bill.bill_date | date:'dd MMM yyyy' }}
+          · {{ bill.payment_type }}
+          · {{ bill.status }}
+          <ng-container *ngIf="bill.due_date"> · Due {{ bill.due_date | date:'dd MMM yyyy' }}</ng-container>
+        </span>
+
+        <div class="bill-meta">
+          <span class="meta-chip">
+            Total: <b>{{ bill.total | currency:'INR':'symbol':'1.0-0':'en-IN' }}</b>
+          </span>
+          <span class="meta-chip">
+            Paid: {{ bill.paid_now | currency:'INR':'symbol':'1.0-0':'en-IN' }}
+          </span>
+          <span class="meta-chip" [class.danger]="bill.balance > 0">
+            Balance: {{ bill.balance | currency:'INR':'symbol':'1.0-0':'en-IN' }}
+          </span>
+        </div>
+
+        <div class="bill-actions">
+          <button type="button" class="btn secondary-action" (click)="print(bill, 'a4')">Print A4</button>
+          <button type="button" class="btn secondary-action" (click)="print(bill, 'thermal')">Print 80mm</button>
+          <button *ngIf="canShare(bill)" type="button" class="btn secondary-action" (click)="share(bill)">Share WhatsApp</button>
+          <button *ngIf="canVoid(bill)" type="button" class="btn danger-button" (click)="void(bill)">Void bill</button>
+        </div>
+      </div>
+    </div>
   </div>
-  <ng-template #noBills><p class="empty">No bills yet. Start a sale to create your first bill.</p></ng-template>
+
+  <ng-template #noBills>
+    <p class="empty">
+      {{ billSearch ? 'No bills match your search.' : 'No bills yet. Start a sale to create your first bill.' }}
+    </p>
+  </ng-template>
 </section>

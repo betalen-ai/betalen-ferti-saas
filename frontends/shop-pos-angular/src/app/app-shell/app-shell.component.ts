@@ -10,6 +10,7 @@ const navigation = [
   { label: 'New Sale', route: '/app/pos', icon: 'bi-cart-plus' },
   { label: 'Products', route: '/app/products', icon: 'bi-box-seam' },
   { label: 'Brands', route: '/app/brands', icon: 'bi-tag' },
+  { label: 'Categories', route: '/app/categories', icon: 'bi-list' },
   { label: 'Stock', route: '/app/stock', icon: 'bi-boxes' },
   { label: 'Farmers', route: '/app/farmers', icon: 'bi-people' },
   { label: 'Khata', route: '/app/khata', icon: 'bi-journal-text' },
@@ -26,7 +27,7 @@ const navigation = [
     <div class="app-frame">
       <header class="topbar">
         <button class="menu-button" type="button" (click)="drawerOpen = !drawerOpen" [attr.aria-expanded]="drawerOpen">
-          <i class="bi bi-list"></i><span>Menu</span>
+          <i class="bi bi-list"></i>
         </button>
         <a class="brand" routerLink="/app/dashboard" aria-label="Ferti+ dashboard">
           <span class="brand-mark"><i class="bi bi-flower1"></i></span>

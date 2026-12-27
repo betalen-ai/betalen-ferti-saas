@@ -1,10 +1,17 @@
 import { CommonModule, DatePipe, DecimalPipe } from '@angular/common';
-import { Component, inject } from '@angular/core';
+import { Component, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { NoticeService } from '../core/notice.service';
 import { ProductService } from '../core/product.service';
 import { StockService } from '../core/stock.service';
 import { Pack, Product, StockLot } from '../models';
+
+interface StockRow {
+  product: Product;
+  pack: Pack;
+  packQty: number;
+  baseStock: number;
+}
 
 @Component({
   selector: 'app-stock-page',
@@ -13,11 +20,12 @@ import { Pack, Product, StockLot } from '../models';
   templateUrl: './stock.component.html',
   styleUrls: ['./stock.component.scss'],
 })
-export class StockPageComponent {
+export class StockPageComponent implements OnInit {
   readonly stockService = inject(StockService);
   readonly productService = inject(ProductService);
   private readonly notice = inject(NoticeService);
 
+  showForm = false;
   stockMode: 'in' | 'adjustment' = 'in';
   stockProductId = '';
   stockPackId = '';
@@ -29,6 +37,21 @@ export class StockPageComponent {
   stockExpiry = '';
   stockReason = '';
   feedback = '';
+
+  stockSearch = '';
+  ledgerSearch = '';
+
+  async ngOnInit(): Promise<void> {
+    try {
+      await Promise.all([
+        this.productService.refreshProducts?.() ?? Promise.resolve(),
+        this.stockService.refreshStockLots?.() ?? Promise.resolve(),
+        this.stockService.refreshStockLedger?.() ?? Promise.resolve(),
+      ]);
+    } catch (error) {
+      console.error('[StockPage] load failed:', error);
+    }
+  }
 
   activeProducts(): Product[] { return this.productService.products().filter(p => p.active); }
   selectedStockProduct(): Product | undefined { return this.productService.product(this.stockProductId); }
@@ -43,6 +66,105 @@ export class StockPageComponent {
     if (product.unit_type === 'Liquid' || product.unit_type === 'L') return 'L';
     if (product.unit_type === 'Item' || product.unit_type === 'piece') return 'piece';
     return 'kg';
+  }
+
+  // ---------------------------------------------------------------------------
+  // Filtered lists
+  // ---------------------------------------------------------------------------
+
+  /** Flatten products → pack rows, then apply the search filter. */
+  allStockRows(): StockRow[] {
+    const rows: StockRow[] = [];
+    for (const product of this.productService.products()) {
+      for (const pack of product.packs) {
+        rows.push({
+          product,
+          pack,
+          packQty: this.productService.stockInPacks(product, pack),
+          baseStock: product.stockBase?.[pack.id] ?? 0,
+        });
+      }
+    }
+    return rows;
+  }
+
+  filteredStock(): StockRow[] {
+    const q = this.stockSearch.trim().toLowerCase();
+    const rows = this.allStockRows();
+    if (!q) return rows;
+
+    return rows.filter(({ product, pack, packQty, baseStock }) => {
+      const haystack = [
+        product.name,
+        product.grade ?? '',
+        product.hsn ?? '',
+        `${pack.size} ${pack.size_unit}`,
+        String(packQty),
+        String(baseStock),
+        String(product.low_stock_level),
+      ]
+        .join(' ')
+        .toLowerCase();
+      return haystack.includes(q);
+    });
+  }
+
+  filteredLedger() {
+    const q = this.ledgerSearch.trim().toLowerCase();
+    const list = this.stockService.stockLedger();
+    if (!q) return list;
+    return list.filter(entry => {
+      const haystack = [
+        entry.productName,
+        entry.type,
+        entry.batchNo ?? '',
+        entry.reason ?? '',
+        String(entry.quantityBase),
+        String(entry.balanceBase),
+        entry.date ?? '',
+      ]
+        .join(' ')
+        .toLowerCase();
+      return haystack.includes(q);
+    });
+  }
+
+  /** Ledger ribbon: green for IN, red for ADJUSTMENT/OUT. */
+  entryRibbonClass(entry: { type: string }): string {
+    const t = (entry.type ?? '').toLowerCase();
+    return t.includes('in') ? 'active-ribbon' : 'inactive-ribbon';
+  }
+
+  entryRibbonLabel(entry: { type: string }): string {
+    return (entry.type ?? '').toUpperCase();
+  }
+
+  // ---------------------------------------------------------------------------
+  // Form
+  // ---------------------------------------------------------------------------
+
+  openStockForm(): void {
+    this.resetStockForm();
+    this.showForm = true;
+  }
+
+  closeForm(): void {
+    this.resetStockForm();
+    this.showForm = false;
+  }
+
+  resetStockForm(): void {
+    this.stockMode = 'in';
+    this.stockProductId = '';
+    this.stockPackId = '';
+    this.stockLotId = '';
+    this.stockQuantity = 1;
+    this.stockCost = 0;
+    this.stockSupplier = '';
+    this.stockBatch = '';
+    this.stockExpiry = '';
+    this.stockReason = '';
+    this.feedback = '';
   }
 
   syncStockPack(): void {
@@ -75,15 +197,12 @@ export class StockPageComponent {
         await this.stockService.adjustStock(this.stockLotId, quantityBase, this.stockReason);
       }
       this.notice.show('Stock movement recorded.');
-      this.stockQuantity = 1;
-      this.stockReason = '';
-      this.stockBatch = '';
-      this.stockExpiry = '';
-      this.stockSupplier = '';
+      this.closeForm();
     } catch (error) {
       this.feedback = error instanceof Error ? error.message : 'Could not record stock movement.';
     }
   }
 
   trackById(_: number, item: { id: string }): string { return item.id; }
+  trackByRow(_: number, row: StockRow): string { return `${row.product.id}:${row.pack.id}`; }
 }
