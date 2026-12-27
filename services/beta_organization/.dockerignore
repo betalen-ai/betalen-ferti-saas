@@ -1,23 +1,19 @@
-cd C:\Users\PC\betalen-ai\betalen-ferti-saas
+$ignoreLines = @(
+    "__pycache__/"
+    "*.py[cod]"
+    ".pytest_cache/"
+    ".mypy_cache/"
+    ".ruff_cache/"
+    ".venv/"
+    "venv/"
+    "env/"
+    ".git/"
+    ".env"
+    ".env.*"
+)
 
-$ignoreContent = @'
-__pycache__/
-*.py[cod]
-.pytest_cache/
-.mypy_cache/
-.ruff_cache/
-.venv/
-venv/
-env/
-.git/
-.env
-.env.*
-**/.pytest_cache/
-'@
-Set-Content -Path ".dockerignore" -Value $ignoreContent -Encoding utf8
-Set-Content -Path "services\beta_organization\.dockerignore" -Value $ignoreContent -Encoding utf8
+$utf8NoBom = New-Object System.Text.UTF8Encoding($false)
+$content = ($ignoreLines -join "`n") + "`n"
 
-docker compose stop beta_organization
-docker compose rm -f beta_organization
-docker compose build --no-cache beta_organization
-docker compose up -d --force-recreate beta_organization
+[System.IO.File]::WriteAllText("C:\Users\PC\betalen-ai\betalen-ferti-saas\services\beta_organization\.dockerignore", $content, $utf8NoBom)
+[System.IO.File]::WriteAllText("C:\Users\PC\betalen-ai\betalen-ferti-saas\.dockerignore", $content, $utf8NoBom)
